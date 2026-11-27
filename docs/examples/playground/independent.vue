@@ -45,24 +45,31 @@ type BubbleDataType = {
   content: string;
 };
 
-defineOptions({ name: 'PlaygroundIndependent' });
+const shell = usePlaygroundShell('720px', '0');
+const logo = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original';
+const welcomeIcon = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*s5sNRo5LjfQAAAAAAAAAAAAADgCCAQ/fmt.webp';
+
+const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<ChatMessage>[]> = {
+  'independent-1': [
+    {
+      message: { role: 'user', content: locale.howToQuicklyInstallAndImportComponents },
+      status: 'success',
+    },
+    {
+      message: { role: 'assistant', content: locale.aiMessage_2 },
+      status: 'success',
+    },
+  ],
+  'independent-2': [
+    { message: { role: 'user', content: locale.newAgiHybridInterface }, status: 'success' },
+    { message: { role: 'assistant', content: locale.aiMessage_1 }, status: 'success' },
+  ],
+};
 
 const DEFAULT_CONVERSATIONS_ITEMS = [
-  {
-    key: 'default-0',
-    label: 'What is Ant Design X Vue?',
-    group: 'Today',
-  },
-  {
-    key: 'default-1',
-    label: 'How to quickly install and import components?',
-    group: 'Today',
-  },
-  {
-    key: 'default-2',
-    label: 'New AGI Hybrid Interface',
-    group: 'Yesterday',
-  },
+  { key: 'independent-0', label: locale.whatIsAntDesignX, group: locale.today },
+  { key: 'independent-1', label: locale.howToQuicklyInstallAndImportComponents, group: locale.today },
+  { key: 'independent-2', label: locale.newAgiHybridInterface, group: locale.yesterday },
 ];
 
 const HOT_TOPICS = {
@@ -202,9 +209,10 @@ const Footer = defineComponent({
           label: locale.retry,
           icon: <SyncOutlined />,
           onItemClick: () => {
-            if (props.id != null) {
-              chatHandlers.value.onReload?.(String(props.id), { userAction: 'retry' } as never);
-            }
+            if (props.id == null) return;
+            if (chatHandlers.value.isBusy?.()) return;
+            if (!chatHandlers.value.isLatestAssistant?.(props.id)) return;
+            chatHandlers.value.onReload?.(String(props.id), { userAction: 'retry' } as never);
           },
         },
         {
@@ -432,9 +440,35 @@ const { onRequest, messages, setMessages } = useLegacyXChat({
   },
 });
 
-// ==================== Event ====================
-const onSubmit = (val: string) => {
-  if (!val) return;
+watch(
+  () => [onReload, setMessage, messages.value, isRequesting.value],
+  () => {
+    chatHandlers.value = {
+      onReload,
+      setMessage,
+      isBusy: () => isRequesting.value,
+      isLatestAssistant: (id) => {
+        for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+          const item = messages.value[i] as any;
+          const role = item?.message?.role ?? item?.role;
+          if (role === 'assistant') {
+            return String(item.id) === String(id);
+          }
+        }
+        return false;
+      },
+    };
+  },
+  { immediate: true },
+);
+
+function onSubmit(val: string) {
+  if (!val || isRequesting.value) return;
+  onRequest({
+    messages: [{ role: 'user', content: val }],
+  });
+  listRef.value?.scrollTo?.({ top: 'bottom' });
+}
 
   if (loading.value) {
     message.error('Request is in progress, please wait for the request to complete.');

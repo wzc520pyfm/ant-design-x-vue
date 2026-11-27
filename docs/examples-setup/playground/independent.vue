@@ -175,27 +175,11 @@ const placeholderPromptsItems: PromptsProps['items'] = [
   },
 ]
 
-const senderPromptsItems: PromptsProps['items'] = [
-  {
-    key: '1',
-    description: 'Hot Topics',
-    icon: h(FireOutlined, { style: { color: '#FF4D4F' } }),
-  },
-  {
-    key: '2',
-    description: 'Design Guide',
-    icon: h(ReadOutlined, { style: { color: '#1890FF' } }),
-  },
-]
-
-const roles: BubbleListProps['roles'] = {
-  ai: {
-    placement: 'start',
-    typing: { step: 5, interval: 20 },
-    styles: {
-      content: {
-        borderRadius: '16px',
-      },
+const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<ChatMessage>[]> = {
+  'independent-1': [
+    {
+      message: { role: 'user', content: locale.howToQuicklyInstallAndImportComponents },
+      status: 'success',
     },
   },
   local: {
@@ -251,13 +235,18 @@ function onAddConversation() {
       key: `${conversationsItems.value.length}`,
       label: `New Conversation ${conversationsItems.value.length}`,
     },
-  ]
-  activeKey.value = `${conversationsItems.value.length}`
-}
+  ],
+  'independent-2': [
+    { message: { role: 'user', content: locale.newAgiHybridInterface }, status: 'success' },
+    { message: { role: 'assistant', content: locale.aiMessage_1 }, status: 'success' },
+  ],
+};
 
-const onConversationClick: ConversationsProps['onActiveChange'] = (key) => {
-  activeKey.value = key
-}
+const DEFAULT_CONVERSATIONS_ITEMS = [
+  { key: 'independent-0', label: locale.whatIsAntDesignX, group: locale.today },
+  { key: 'independent-1', label: locale.howToQuicklyInstallAndImportComponents, group: locale.today },
+  { key: 'independent-2', label: locale.newAgiHybridInterface, group: locale.yesterday },
+];
 
 const handleFileChange: AttachmentsProps['onChange'] = info => attachedFiles.value = info.fileList
 
@@ -330,9 +319,10 @@ const Footer = defineComponent({
           label: locale.retry,
           icon: <SyncOutlined />,
           onItemClick: () => {
-            if (props.id != null) {
-              chatHandlers.value.onReload?.(String(props.id), { userAction: 'retry' } as never);
-            }
+            if (props.id == null) return;
+            if (chatHandlers.value.isBusy?.()) return;
+            if (!chatHandlers.value.isLatestAssistant?.(props.id)) return;
+            chatHandlers.value.onReload?.(String(props.id), { userAction: 'retry' } as never);
           },
         },
         onItemClick: onPromptsItemClick,
@@ -422,15 +412,29 @@ const { onRequest, messages, isRequesting, abort, onReload, setMessage } = useXC
 });
 
 watch(
-  () => [onReload, setMessage],
+  () => [onReload, setMessage, messages.value, isRequesting.value],
   () => {
-    chatHandlers.value = { onReload, setMessage };
+    chatHandlers.value = {
+      onReload,
+      setMessage,
+      isBusy: () => isRequesting.value,
+      isLatestAssistant: (id) => {
+        for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+          const item = messages.value[i] as any;
+          const role = item?.message?.role ?? item?.role;
+          if (role === 'assistant') {
+            return String(item.id) === String(id);
+          }
+        }
+        return false;
+      },
+    };
   },
   { immediate: true },
 );
 
 function onSubmit(val: string) {
-  if (!val) return;
+  if (!val || isRequesting.value) return;
   onRequest({
     messages: [{ role: 'user', content: val }],
   });

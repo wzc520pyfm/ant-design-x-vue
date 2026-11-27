@@ -43,22 +43,22 @@ import { playgroundZh as locale } from '../../examples-v2/_shared/playground-loc
 const { token } = theme.useToken();
 
 const DEFAULT_CONVERSATIONS_ITEMS: ConversationItemType[] = [
-  { key: '5', label: locale.newSession, group: locale.today },
-  { key: '4', label: locale.whatHasAntDesignXUpgraded, group: locale.today },
-  { key: '3', label: locale.newAgiHybridInterface, group: locale.today },
-  { key: '2', label: locale.howToQuicklyInstallAndImportComponents, group: locale.yesterday },
-  { key: '1', label: locale.whatIsAntDesignX, group: locale.yesterday },
+  { key: 'copilot-5', label: locale.newSession, group: locale.today },
+  { key: 'copilot-4', label: locale.whatHasAntDesignXUpgraded, group: locale.today },
+  { key: 'copilot-3', label: locale.newAgiHybridInterface, group: locale.today },
+  { key: 'copilot-2', label: locale.howToQuicklyInstallAndImportComponents, group: locale.yesterday },
+  { key: 'copilot-1', label: locale.whatIsAntDesignX, group: locale.yesterday },
 ];
 
 const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<XModelMessage>[]> = {
-  '5': [
+  'copilot-5': [
     { message: { role: 'user', content: locale.historyMessages.newSession.user }, status: 'success' },
     {
       message: { role: 'assistant', content: locale.historyMessages.newSession.assistant },
       status: 'success',
     },
   ],
-  '4': [
+  'copilot-4': [
     {
       message: { role: 'user', content: locale.historyMessages.whatHasAntDesignXUpgraded.user },
       status: 'success',
@@ -71,7 +71,7 @@ const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<XModelMessage>[]> = {
       status: 'success',
     },
   ],
-  '3': [
+  'copilot-3': [
     {
       message: { role: 'user', content: locale.historyMessages.newAgiHybridInterface.user },
       status: 'success',
@@ -84,7 +84,7 @@ const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<XModelMessage>[]> = {
       status: 'success',
     },
   ],
-  '2': [
+  'copilot-2': [
     {
       message: {
         role: 'user',
@@ -100,7 +100,7 @@ const HISTORY_MESSAGES: Record<string, DefaultMessageInfo<XModelMessage>[]> = {
       status: 'success',
     },
   ],
-  '1': [
+  'copilot-1': [
     {
       message: { role: 'user', content: locale.historyMessages.whatIsAntDesignX.user },
       status: 'success',
@@ -330,12 +330,220 @@ const {
       requestPlaceholder: () => ({
         content: locale.noData,
         role: 'assistant',
-      };
-    }
-    return {
-      content: errorInfo?.error?.message || locale.requestFailed,
-      role: 'assistant',
+      }),
+      requestFallback: (_: unknown, { error, errorInfo, messageInfo }: any) => {
+        if (error?.name === 'AbortError') {
+          return {
+            content: messageInfo?.message?.content || locale.requestAborted,
+            role: 'assistant',
+          };
+        }
+        return {
+          content: errorInfo?.error?.message || locale.requestFailed,
+          role: 'assistant',
+        };
+      },
+    });
+
+    const handleUserSubmit = (val: string) => {
+      if (!val || isRequesting.value) return;
+      onRequest({
+        messages: [{ role: 'user', content: val }],
+      });
+      listRef.value?.scrollTo?.({ top: 'bottom' });
+
+      const conversation = getConversation(activeConversationKey.value);
+      if (conversation?.label === locale.newSession) {
+        setConversation(activeConversationKey.value, {
+          ...conversation,
+          label: val.slice(0, 20),
+        });
+      }
     };
+
+    const onPasteFile = (fileList: FileList) => {
+      for (const file of Array.from(fileList)) {
+        attachmentsRef.value?.upload?.(file);
+      }
+      attachmentsOpen.value = true;
+    };
+
+    return () => (
+      <div
+        style={{
+          ...styles.value.copilotChat,
+          width: props.copilotOpen ? '400px' : 0,
+        }}
+      >
+        <div style={styles.value.chatHeader}>
+          <div style={styles.value.headerTitle}>✨ {locale.aiCopilot}</div>
+          <Space size={0}>
+            <Button
+              type="text"
+              icon={<PlusOutlined />}
+              style={styles.value.headerButton}
+              onClick={() => {
+                if (messages.value?.length) {
+                  const timeNow = dayjs().valueOf().toString();
+                  addConversation({
+                    key: timeNow,
+                    label: locale.newSession,
+                    group: locale.today,
+                  });
+                  setActiveConversationKey(timeNow);
+                } else {
+                  message.error(locale.itIsNowANewConversation);
+                }
+              }}
+            />
+            <Popover
+              placement="bottom"
+              overlayInnerStyle={{ padding: 0, maxHeight: 600 }}
+              content={
+                <Conversations
+                  items={conversations.value?.map((i) =>
+                    i.key === activeConversationKey.value
+                      ? { ...i, label: `[${locale.curConversation}] ${i.label}` }
+                      : i,
+                  )}
+                  activeKey={activeConversationKey.value}
+                  groupable
+                  onActiveChange={setActiveConversationKey}
+                  styles={{ item: { padding: '0 8px' } }}
+                  style={styles.value.conversations}
+                />
+              }
+            >
+              <Button type="text" icon={<CommentOutlined />} style={styles.value.headerButton} />
+            </Popover>
+            <Button
+              type="text"
+              icon={<CloseOutlined />}
+              onClick={() => props.setCopilotOpen(false)}
+              style={styles.value.headerButton}
+            />
+          </Space>
+        </div>
+
+        <div style={styles.value.chatList}>
+          {messages.value?.length ? (
+            <Bubble.List
+              ref={listRef as any}
+              items={messages.value?.map((i) => ({
+                ...i.message,
+                key: i.id,
+                status: i.status,
+                loading: i.status === 'loading',
+              }))}
+              role={role}
+            />
+          ) : (
+            <>
+              <Welcome
+                variant="borderless"
+                title={`👋 ${locale.helloImAntDesignX}`}
+                description={locale.baseOnAntDesign}
+                style={styles.value.chatWelcome}
+              />
+              <Prompts
+                vertical
+                title={locale.iCanHelp}
+                items={MOCK_QUESTIONS.map((i) => ({ key: i, description: i }))}
+                onItemClick={(info: { data?: { description?: string } }) =>
+                  handleUserSubmit(String(info?.data?.description ?? ''))
+                }
+                styles={{ title: { fontSize: 14 } }}
+              />
+            </>
+          )}
+        </div>
+
+        <Flex vertical gap={12} style={styles.value.chatSend}>
+          <Flex gap={12} align="center">
+            <Button
+              icon={<ScheduleOutlined />}
+              onClick={() => handleUserSubmit(locale.whatHasAntDesignXUpgraded)}
+            >
+              {locale.upgrades}
+            </Button>
+            <Button
+              icon={<AppstoreOutlined />}
+              onClick={() => handleUserSubmit(locale.whatComponentsAreInAntDesignX)}
+            >
+              {locale.components}
+            </Button>
+            <Button icon={<AppstoreAddOutlined />}>{locale.more}</Button>
+          </Flex>
+          <Suggestion
+            items={MOCK_SUGGESTIONS}
+            onSelect={(itemVal: string) => {
+              inputValue.value = `[${itemVal}]:`;
+            }}
+            children={({ onTrigger, onKeyDown }: { onTrigger: (v?: boolean) => void; onKeyDown: (e: KeyboardEvent) => void }) => (
+              <Sender
+                loading={isRequesting.value}
+                value={inputValue.value}
+                onChange={(v: string) => {
+                  if (v === '/') {
+                    onTrigger();
+                  } else if (!v) {
+                    onTrigger(false);
+                  }
+                  inputValue.value = v;
+                }}
+                onSubmit={() => {
+                  handleUserSubmit(inputValue.value);
+                  inputValue.value = '';
+                }}
+                onCancel={() => abort()}
+                allowSpeech
+                placeholder={locale.askOrInputUseSkills}
+                onKeyDown={onKeyDown}
+                header={
+                  <Sender.Header
+                    title={locale.uploadFile}
+                    styles={{ content: { padding: 0 } }}
+                    open={attachmentsOpen.value}
+                    onOpenChange={(open: boolean) => {
+                      attachmentsOpen.value = open;
+                    }}
+                    forceRender
+                  >
+                    <Attachments
+                      ref={attachmentsRef as any}
+                      beforeUpload={() => false}
+                      items={files.value}
+                      onChange={({ fileList }: { fileList: NonNullable<AttachmentsProps['items']> }) => {
+                        files.value = fileList;
+                      }}
+                      placeholder={(type: string) =>
+                        type === 'drop'
+                          ? { title: locale.dropFileHere }
+                          : {
+                              icon: <CloudUploadOutlined />,
+                              title: locale.uploadFiles,
+                              description: locale.clickOrDragFilesToUpload,
+                            }
+                      }
+                    />
+                  </Sender.Header>
+                }
+                prefix={
+                  <Button
+                    type="text"
+                    icon={<PaperClipOutlined style={{ fontSize: 18 }} />}
+                    onClick={() => {
+                      attachmentsOpen.value = !attachmentsOpen.value;
+                    }}
+                  />
+                }
+                onPasteFile={onPasteFile}
+              />
+            )}
+          />
+        </Flex>
+      </div>
+    );
   },
 });
 
@@ -458,7 +666,7 @@ function onSenderSubmit() {
       <div
         style={{
           ...workareaStyles.value.workareaBody,
-          margin: copilotOpen.value ? 16 : '16px 48px',
+          margin: copilotOpen.value ? '16px' : '16px 48px',
         }}
       >
         <div style={workareaStyles.value.bodyContent}>
