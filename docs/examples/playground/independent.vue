@@ -40,9 +40,17 @@ import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
 import { usePlaygroundShell } from '../../examples-v2/_shared/playground-shell';
 
-type BubbleDataType = {
-  role: string;
-  content: string;
+interface ChatMessage extends XModelMessage {
+  extraInfo?: {
+    feedback: FeedbackValue;
+  };
+}
+
+type ChatHandlers = {
+  onReload?: ReturnType<typeof useXChat<ChatMessage>>['onReload'];
+  setMessage?: ReturnType<typeof useXChat<ChatMessage>>['setMessage'];
+  isBusy?: () => boolean;
+  isLatestAssistant?: (id: string | number) => boolean;
 };
 
 const shell = usePlaygroundShell('720px', '0');
@@ -463,11 +471,12 @@ watch(
 );
 
 function onSubmit(val: string) {
-  if (!val || isRequesting.value) return;
+  if (!val || isRequesting.value) return false;
   onRequest({
     messages: [{ role: 'user', content: val }],
   });
   listRef.value?.scrollTo?.({ top: 'bottom' });
+  return true;
 }
 
   if (loading.value) {
@@ -622,43 +631,104 @@ const chatList = computed(() => (
             </Space>
           }
         />
-        <Flex gap={16}>
-          <Prompts
-            items={[HOT_TOPICS]}
-            styles={{
-              list: { height: '100%' },
-              item: {
-                flex: '1 1 0',
-                minWidth: 0,
-                backgroundImage: isDark.value
-                  ? 'linear-gradient(123deg, #1e2a38 0%, #2b1f3b 100%)'
-                  : 'linear-gradient(123deg, #e5f4ff 0%, #efe7ff 100%)',
-                borderRadius: '12px',
-                border: 'none',
-              },
-              subItem: { padding: 0, background: 'transparent', maxWidth: '100%' },
-            }}
-            onItemClick={(info) => {
-              onSubmit(info.data.description as string);
-            }}
-          />
+        <div style={{ borderTop: '1px solid var(--ant-color-border-secondary, #f0f0f0)', height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Avatar size={24} />
+          <Button type="text" icon={<QuestionCircleOutlined />} />
+        </div>
+      </div>
 
-          <Prompts
-            items={[DESIGN_GUIDE]}
-            styles={{
-              item: {
-                flex: '1 1 0',
-                minWidth: 0,
-                backgroundImage: isDark.value
-                  ? 'linear-gradient(123deg, #1e2a38 0%, #2b1f3b 100%)'
-                  : 'linear-gradient(123deg, #e5f4ff 0%, #efe7ff 100%)',
-                borderRadius: '12px',
-                border: 'none',
-              },
-              subItem: { background: isDark.value ? undefined : '#ffffffa6', maxWidth: '100%' },
-            }}
-            onItemClick={(info) => {
-              onSubmit(info.data.description as string);
+      <div style={chatStyle.value}>
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+          {messages.value.length ? (
+            <Bubble.List
+              ref={listRef as any}
+              items={messages.value.map((i) => ({
+                ...i.message,
+                key: i.id,
+                status: i.status,
+                loading: i.status === 'loading',
+                extraInfo: i.extraInfo,
+              }))}
+              styles={{ root: { maxWidth: 940 } }}
+              role={getRole(shell.markdownClass.value)}
+            />
+          ) : (
+            <Flex vertical style={{ maxWidth: 840, width: '100%', padding: 24, boxSizing: 'border-box' }} gap={16} align="center">
+              <Welcome
+                style={{ width: '100%' }}
+                variant="borderless"
+                icon={welcomeIcon}
+                title={locale.welcome}
+                description={locale.welcomeDescription}
+                extra={(
+                  <Space>
+                    <Button icon={<ShareAltOutlined />} />
+                    <Button icon={<EllipsisOutlined />} />
+                  </Space>
+                )}
+              />
+              <Flex gap={16} justify="center" style={{ width: '100%' }}>
+                <Prompts
+                  items={[HOT_TOPICS]}
+                  styles={{
+                    list: { height: '100%' },
+                    item: cardStyle,
+                    subItem: { padding: 0, background: 'transparent' },
+                  }}
+                  onItemClick={(info: { data: { description?: string } }) => onSubmit(String(info.data.description || ''))}
+                />
+                <Prompts
+                  items={[DESIGN_GUIDE]}
+                  styles={{
+                    item: cardStyle,
+                    subItem: { background: '#ffffffa6' },
+                  }}
+                  onItemClick={(info: { data: { description?: string } }) => onSubmit(String(info.data.description || ''))}
+                />
+              </Flex>
+            </Flex>
+          )}
+        </div>
+
+        <Flex vertical gap={12} align="center" style={{ margin: 8 }}>
+          {!attachmentsOpen.value && (
+            <Prompts
+              items={SENDER_PROMPTS}
+              onItemClick={(info: { data: { description?: string } }) => onSubmit(String(info.data.description || ''))}
+              styles={{ item: { padding: '6px 12px' } }}
+              style={{ width: '100%', maxWidth: 840 }}
+            />
+          )}
+          <Sender
+            style={{ width: '100%', maxWidth: 840 }}
+            value={inputValue.value}
+            header={(
+              <Sender.Header
+                title={locale.uploadFile}
+                open={attachmentsOpen.value}
+                onOpenChange={(open: boolean) => { attachmentsOpen.value = open; }}
+                styles={{ content: { padding: 0 } }}
+              >
+                <Attachments
+                  beforeUpload={() => false}
+                  items={attachedFiles.value}
+                  onChange={(info: { fileList: any[] }) => { attachedFiles.value = info.fileList; }}
+                  placeholder={(type: string) =>
+                    type === 'drop'
+                      ? { title: locale.dropFileHere }
+                      : {
+                          icon: <CloudUploadOutlined />,
+                          title: locale.uploadFiles,
+                          description: locale.clickOrDragFilesToUpload,
+                        }
+                  }
+                />
+              </Sender.Header>
+            )}
+            onSubmit={() => {
+              if (onSubmit(inputValue.value)) {
+                inputValue.value = '';
+              }
             }}
           />
         </Flex>
