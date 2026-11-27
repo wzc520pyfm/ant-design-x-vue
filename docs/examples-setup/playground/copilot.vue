@@ -1,4 +1,4 @@
-<script setup lang="tsx">
+<script setup lang="ts">
 defineOptions({ name: 'PlaygroundCopilotSetup' });
 
 import {
@@ -35,7 +35,7 @@ import '@ant-design-x-vue/x-markdown/themes/light.css';
 import '@ant-design-x-vue/x-markdown/themes/dark.css';
 import { Button, Flex, Image, Popover, Space, message, theme } from 'ant-design-vue';
 import dayjs from 'dayjs';
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent, h, ref } from 'vue';
 import { OpenAIOutlined } from '../../examples-v2/_shared/openai-outlined';
 import { createGlmProviderFactory } from '../../examples-v2/_shared/playground-glm-provider';
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
@@ -124,7 +124,7 @@ const MOCK_SUGGESTIONS = [
   {
     label: locale.checkSomeKnowledge,
     value: 'knowledge',
-    icon: <OpenAIOutlined />,
+    icon: h(OpenAIOutlined),
     children: [
       { label: locale.aboutReact, value: 'react' },
       { label: locale.aboutAntDesign, value: 'antd' },
@@ -141,41 +141,39 @@ const MOCK_QUESTIONS = [
 const provider = createGlmProviderFactory({ thinkingDisabled: true })('copilot');
 
 const ThinkComponent = defineComponent({
-  name: 'PlaygroundCopilotThink',
+  name: 'PlaygroundCopilotThinkSetup',
   props: {
     streamStatus: { type: String, default: 'done' },
   },
   setup(props, { slots }) {
-    return () => (
-      <Think
-        title={props.streamStatus === 'done' ? locale.completeThinking : `${locale.deepThinking}...`}
-        loading={props.streamStatus !== 'done'}
-      >
-        {slots.default?.()}
-      </Think>
-    );
+    return () =>
+      h(
+        Think,
+        {
+          title: props.streamStatus === 'done' ? locale.completeThinking : `${locale.deepThinking}...`,
+          loading: props.streamStatus !== 'done',
+        },
+        () => slots.default?.(),
+      );
   },
 });
 
 const role: BubbleListProps['role'] = {
   assistant: {
     placement: 'start',
-    footer: (
-      <div style={{ display: 'flex' }}>
-        <Button type="text" size="small" icon={<ReloadOutlined />} />
-        <Button type="text" size="small" icon={<CopyOutlined />} />
-        <Button type="text" size="small" icon={<LikeOutlined />} />
-        <Button type="text" size="small" icon={<DislikeOutlined />} />
-      </div>
-    ),
+    footer: () =>
+      h('div', { style: { display: 'flex' } }, [
+        h(Button, { type: 'text', size: 'small', icon: h(ReloadOutlined) }),
+        h(Button, { type: 'text', size: 'small', icon: h(CopyOutlined) }),
+        h(Button, { type: 'text', size: 'small', icon: h(LikeOutlined) }),
+        h(Button, { type: 'text', size: 'small', icon: h(DislikeOutlined) }),
+      ]),
     contentRender(content: string) {
       const newContent = String(content ?? '').replace(/\n\n/g, '<br/><br/>');
-      return (
-        <XMarkdown
-          content={newContent}
-          components={{ think: ThinkComponent }}
-        />
-      );
+      return h(XMarkdown, {
+        content: newContent,
+        components: { think: ThinkComponent },
+      });
     },
   },
   user: { placement: 'end' },
@@ -294,267 +292,145 @@ const workareaStyles = computed(() => ({
   },
 }));
 
-interface CopilotProps {
-  copilotOpen: boolean;
-  setCopilotOpen: (open: boolean) => void;
-}
+const attachmentsRef = ref<{ upload?: (file: File | File[] | FileList) => void } | null>(null);
+const listRef = ref<{ scrollTo?: (opts: { top: string }) => void } | null>(null);
+const attachmentsOpen = ref(false);
+const files = ref<NonNullable<AttachmentsProps['items']>>([]);
+const inputValue = ref('');
+const copilotOpen = ref(true);
 
-const Copilot = defineComponent({
-  name: 'PlaygroundCopilotPanel',
-  props: {
-    copilotOpen: { type: Boolean, required: true },
-    setCopilotOpen: { type: Function, required: true },
-  },
-  setup(props: CopilotProps) {
-    const attachmentsRef = ref<{ upload?: (file: File | File[] | FileList) => void } | null>(null);
-    const listRef = ref<{ scrollTo?: (opts: { top: string }) => void } | null>(null);
-    const attachmentsOpen = ref(false);
-    const files = ref<NonNullable<AttachmentsProps['items']>>([]);
-    const inputValue = ref('');
+const {
+  conversations,
+  activeConversationKey,
+  setActiveConversationKey,
+  addConversation,
+  getConversation,
+  setConversation,
+} = useXConversations({
+  defaultConversations: DEFAULT_CONVERSATIONS_ITEMS,
+  defaultActiveConversationKey: DEFAULT_CONVERSATIONS_ITEMS[0].key,
+});
 
-    const {
-      conversations,
-      activeConversationKey,
-      setActiveConversationKey,
-      addConversation,
-      getConversation,
-      setConversation,
-    } = useXConversations({
-      defaultConversations: DEFAULT_CONVERSATIONS_ITEMS,
-      defaultActiveConversationKey: DEFAULT_CONVERSATIONS_ITEMS[0].key,
-    });
-
-    const { onRequest, messages, isRequesting, abort } = useXChat({
-      provider,
-      conversationKey: activeConversationKey,
-      defaultMessages: ({ conversationKey }) => historyMessageFactory(String(conversationKey ?? '')),
-      requestPlaceholder: () => ({
-        content: locale.noData,
+const { onRequest, messages, isRequesting, abort } = useXChat({
+  provider,
+  conversationKey: activeConversationKey,
+  defaultMessages: ({ conversationKey }) => historyMessageFactory(String(conversationKey ?? '')),
+  requestPlaceholder: () => ({
+    content: locale.noData,
+    role: 'assistant',
+  }),
+  requestFallback: (_: unknown, { error, errorInfo, messageInfo }: any) => {
+    if (error?.name === 'AbortError') {
+      return {
+        content: messageInfo?.message?.content || locale.requestAborted,
         role: 'assistant',
-      }),
-      requestFallback: (_: unknown, { error, errorInfo, messageInfo }: any) => {
-        if (error?.name === 'AbortError') {
-          return {
-            content: messageInfo?.message?.content || locale.requestAborted,
-            role: 'assistant',
-          };
-        }
-        return {
-          content: errorInfo?.error?.message || locale.requestFailed,
-          role: 'assistant',
-        };
-      },
-    });
-
-    const handleUserSubmit = (val: string) => {
-      if (!val) return;
-      onRequest({
-        messages: [{ role: 'user', content: val }],
-      });
-      listRef.value?.scrollTo?.({ top: 'bottom' });
-
-      const conversation = getConversation(activeConversationKey.value);
-      if (conversation?.label === locale.newSession) {
-        setConversation(activeConversationKey.value, {
-          ...conversation,
-          label: val.slice(0, 20),
-        });
-      }
+      };
+    }
+    return {
+      content: errorInfo?.error?.message || locale.requestFailed,
+      role: 'assistant',
     };
-
-    const onPasteFile = (fileList: FileList) => {
-      for (const file of Array.from(fileList)) {
-        attachmentsRef.value?.upload?.(file);
-      }
-      attachmentsOpen.value = true;
-    };
-
-    return () => (
-      <div
-        style={{
-          ...styles.value.copilotChat,
-          width: props.copilotOpen ? 400 : 0,
-        }}
-      >
-        <div style={styles.value.chatHeader}>
-          <div style={styles.value.headerTitle}>✨ {locale.aiCopilot}</div>
-          <Space size={0}>
-            <Button
-              type="text"
-              icon={<PlusOutlined />}
-              style={styles.value.headerButton}
-              onClick={() => {
-                if (messages.value?.length) {
-                  const timeNow = dayjs().valueOf().toString();
-                  addConversation({
-                    key: timeNow,
-                    label: locale.newSession,
-                    group: locale.today,
-                  });
-                  setActiveConversationKey(timeNow);
-                } else {
-                  message.error(locale.itIsNowANewConversation);
-                }
-              }}
-            />
-            <Popover
-              placement="bottom"
-              overlayInnerStyle={{ padding: 0, maxHeight: 600 }}
-              content={
-                <Conversations
-                  items={conversations.value?.map((i) =>
-                    i.key === activeConversationKey.value
-                      ? { ...i, label: `[${locale.curConversation}] ${i.label}` }
-                      : i,
-                  )}
-                  activeKey={activeConversationKey.value}
-                  groupable
-                  onActiveChange={setActiveConversationKey}
-                  styles={{ item: { padding: '0 8px' } }}
-                  style={styles.value.conversations}
-                />
-              }
-            >
-              <Button type="text" icon={<CommentOutlined />} style={styles.value.headerButton} />
-            </Popover>
-            <Button
-              type="text"
-              icon={<CloseOutlined />}
-              onClick={() => props.setCopilotOpen(false)}
-              style={styles.value.headerButton}
-            />
-          </Space>
-        </div>
-
-        <div style={styles.value.chatList}>
-          {messages.value?.length ? (
-            <Bubble.List
-              ref={listRef as any}
-              items={messages.value?.map((i) => ({
-                ...i.message,
-                key: i.id,
-                status: i.status,
-                loading: i.status === 'loading',
-              }))}
-              role={role}
-            />
-          ) : (
-            <>
-              <Welcome
-                variant="borderless"
-                title={`👋 ${locale.helloImAntDesignX}`}
-                description={locale.baseOnAntDesign}
-                style={styles.value.chatWelcome}
-              />
-              <Prompts
-                vertical
-                title={locale.iCanHelp}
-                items={MOCK_QUESTIONS.map((i) => ({ key: i, description: i }))}
-                onItemClick={(info: { data?: { description?: string } }) =>
-                  handleUserSubmit(String(info?.data?.description ?? ''))
-                }
-                styles={{ title: { fontSize: 14 } }}
-              />
-            </>
-          )}
-        </div>
-
-        <Flex vertical gap={12} style={styles.value.chatSend}>
-          <Flex gap={12} align="center">
-            <Button
-              icon={<ScheduleOutlined />}
-              onClick={() => handleUserSubmit(locale.whatHasAntDesignXUpgraded)}
-            >
-              {locale.upgrades}
-            </Button>
-            <Button
-              icon={<ProductOutlined />}
-              onClick={() => handleUserSubmit(locale.whatComponentsAreInAntDesignX)}
-            >
-              {locale.components}
-            </Button>
-            <Button icon={<AppstoreAddOutlined />}>{locale.more}</Button>
-          </Flex>
-          <Suggestion
-            items={MOCK_SUGGESTIONS}
-            onSelect={(itemVal: string) => {
-              inputValue.value = `[${itemVal}]:`;
-            }}
-            children={({ onTrigger, onKeyDown }: { onTrigger: (v?: boolean) => void; onKeyDown: (e: KeyboardEvent) => void }) => (
-              <Sender
-                loading={isRequesting.value}
-                value={inputValue.value}
-                onChange={(v: string) => {
-                  if (v === '/') {
-                    onTrigger();
-                  } else if (!v) {
-                    onTrigger(false);
-                  }
-                  inputValue.value = v;
-                }}
-                onSubmit={() => {
-                  handleUserSubmit(inputValue.value);
-                  inputValue.value = '';
-                }}
-                onCancel={() => abort()}
-                allowSpeech
-                placeholder={locale.askOrInputUseSkills}
-                onKeyDown={onKeyDown}
-                header={
-                  <Sender.Header
-                    title={locale.uploadFile}
-                    styles={{ content: { padding: 0 } }}
-                    open={attachmentsOpen.value}
-                    onOpenChange={(open: boolean) => {
-                      attachmentsOpen.value = open;
-                    }}
-                    forceRender
-                  >
-                    <Attachments
-                      ref={attachmentsRef as any}
-                      beforeUpload={() => false}
-                      items={files.value}
-                      onChange={({ fileList }: { fileList: NonNullable<AttachmentsProps['items']> }) => {
-                        files.value = fileList;
-                      }}
-                      placeholder={(type: string) =>
-                        type === 'drop'
-                          ? { title: locale.dropFileHere }
-                          : {
-                              icon: <CloudUploadOutlined />,
-                              title: locale.uploadFiles,
-                              description: locale.clickOrDragFilesToUpload,
-                            }
-                      }
-                    />
-                  </Sender.Header>
-                }
-                prefix={
-                  <Button
-                    type="text"
-                    icon={<PaperClipOutlined style={{ fontSize: 18 }} />}
-                    onClick={() => {
-                      attachmentsOpen.value = !attachmentsOpen.value;
-                    }}
-                  />
-                }
-                onPasteFile={onPasteFile}
-              />
-            )}
-          />
-        </Flex>
-      </div>
-    );
   },
 });
 
-const copilotOpen = ref(true);
+const conversationItems = computed(() =>
+  conversations.value?.map((i) =>
+    i.key === activeConversationKey.value
+      ? { ...i, label: `[${locale.curConversation}] ${i.label}` }
+      : i,
+  ),
+);
 
-defineRender(() => (
-  <div style={workareaStyles.value.copilotWrapper}>
-    <div style={workareaStyles.value.workarea}>
-      <div style={workareaStyles.value.workareaHeader}>
-        <div style={workareaStyles.value.headerTitle}>
+const bubbleItems = computed(() =>
+  messages.value?.map((i) => ({
+    ...i.message,
+    key: i.id,
+    status: i.status,
+    loading: i.status === 'loading',
+  })),
+);
+
+const promptItems = MOCK_QUESTIONS.map((i) => ({ key: i, description: i }));
+
+function handleUserSubmit(val: string) {
+  if (!val) return;
+  onRequest({
+    messages: [{ role: 'user', content: val }],
+  });
+  listRef.value?.scrollTo?.({ top: 'bottom' });
+
+  const conversation = getConversation(activeConversationKey.value);
+  if (conversation?.label === locale.newSession) {
+    setConversation(activeConversationKey.value, {
+      ...conversation,
+      label: val.slice(0, 20),
+    });
+  }
+}
+
+function onPasteFile(fileList: FileList) {
+  for (const file of Array.from(fileList)) {
+    attachmentsRef.value?.upload?.(file);
+  }
+  attachmentsOpen.value = true;
+}
+
+function createNewSession() {
+  if (messages.value?.length) {
+    const timeNow = dayjs().valueOf().toString();
+    addConversation({
+      key: timeNow,
+      label: locale.newSession,
+      group: locale.today,
+    });
+    setActiveConversationKey(timeNow);
+  } else {
+    message.error(locale.itIsNowANewConversation);
+  }
+}
+
+function setCopilotOpen(val: boolean) {
+  copilotOpen.value = val;
+}
+
+function onAttachmentsChange(info: { fileList: NonNullable<AttachmentsProps['items']> }) {
+  files.value = info.fileList;
+}
+
+function attachmentsPlaceholder(type: string) {
+  return type === 'drop'
+    ? { title: locale.dropFileHere }
+    : {
+        icon: h(CloudUploadOutlined),
+        title: locale.uploadFiles,
+        description: locale.clickOrDragFilesToUpload,
+      };
+}
+
+function onPromptItemClick(info: { data?: { description?: string } }) {
+  handleUserSubmit(String(info?.data?.description ?? ''));
+}
+
+function onSuggestionSelect(itemVal: string) {
+  inputValue.value = `[${itemVal}]:`;
+}
+
+function onSenderChange(onTrigger: (v?: boolean) => void, v: string) {
+  onTrigger(v === '/');
+  inputValue.value = v;
+}
+
+function onSenderSubmit() {
+  handleUserSubmit(inputValue.value);
+  inputValue.value = '';
+}
+</script>
+
+<template>
+  <div :style="workareaStyles.copilotWrapper">
+    <div :style="workareaStyles.workarea">
+      <div :style="workareaStyles.workareaHeader">
+        <div :style="workareaStyles.headerTitle">
           <img
             src="https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original"
             draggable={false}
@@ -564,16 +440,13 @@ defineRender(() => (
           />
           Ant Design X
         </div>
-        {!copilotOpen.value && (
-          <div
-            onClick={() => {
-              copilotOpen.value = true;
-            }}
-            style={workareaStyles.value.headerButton}
-          >
-            ✨ {locale.aiCopilot}
-          </div>
-        )}
+        <div
+          v-if="!copilotOpen"
+          :style="workareaStyles.headerButton"
+          @click="setCopilotOpen(true)"
+        >
+          ✨ {{ locale.aiCopilot }}
+        </div>
       </div>
 
       <div
@@ -625,12 +498,141 @@ defineRender(() => (
       </div>
     </div>
 
-    <Copilot
-      copilotOpen={copilotOpen.value}
-      setCopilotOpen={(open: boolean) => {
-        copilotOpen.value = open;
-      }}
-    />
+    <div :style="{ ...styles.copilotChat, width: copilotOpen ? '400px' : 0 }">
+      <div :style="styles.chatHeader">
+        <div :style="styles.headerTitle">
+          ✨ {{ locale.aiCopilot }}
+        </div>
+        <Space :size="0">
+          <Button
+            type="text"
+            :icon="h(PlusOutlined)"
+            :style="styles.headerButton"
+            @click="createNewSession"
+          />
+          <Popover
+            placement="bottom"
+            :overlay-inner-style="{ padding: 0, maxHeight: 600 }"
+          >
+            <template #content>
+              <Conversations
+                :items="conversationItems"
+                :active-key="activeConversationKey"
+                groupable
+                :styles="{ item: { padding: '0 8px' } }"
+                :style="styles.conversations"
+                @active-change="setActiveConversationKey"
+              />
+            </template>
+            <Button
+              type="text"
+              :icon="h(CommentOutlined)"
+              :style="styles.headerButton"
+            />
+          </Popover>
+          <Button
+            type="text"
+            :icon="h(CloseOutlined)"
+            :style="styles.headerButton"
+            @click="setCopilotOpen(false)"
+          />
+        </Space>
+      </div>
+
+      <div :style="styles.chatList">
+        <Bubble.List
+          v-if="messages?.length"
+          ref="listRef"
+          :items="bubbleItems"
+          :role="role"
+        />
+        <template v-else>
+          <Welcome
+            variant="borderless"
+            :title="`👋 ${locale.helloImAntDesignX}`"
+            :description="locale.baseOnAntDesign"
+            :style="styles.chatWelcome"
+          />
+          <Prompts
+            vertical
+            :title="locale.iCanHelp"
+            :items="promptItems"
+            :styles="{ title: { fontSize: 14 } }"
+            @item-click="onPromptItemClick"
+          />
+        </template>
+      </div>
+
+      <Flex
+        vertical
+        :gap="12"
+        :style="styles.chatSend"
+      >
+        <Flex
+          :gap="12"
+          align="center"
+        >
+          <Button
+            :icon="h(ScheduleOutlined)"
+            @click="handleUserSubmit(locale.whatHasAntDesignXUpgraded)"
+          >
+            {{ locale.upgrades }}
+          </Button>
+          <Button
+            :icon="h(ProductOutlined)"
+            @click="handleUserSubmit(locale.whatComponentsAreInAntDesignX)"
+          >
+            {{ locale.components }}
+          </Button>
+          <Button :icon="h(AppstoreAddOutlined)">
+            {{ locale.more }}
+          </Button>
+        </Flex>
+
+        <Suggestion
+          :items="MOCK_SUGGESTIONS"
+          @select="onSuggestionSelect"
+        >
+          <template #default="{ onTrigger, onKeyDown }">
+            <Sender
+              :loading="isRequesting"
+              :value="inputValue"
+              allow-speech
+              :placeholder="locale.askOrInputUseSkills"
+              @change="(v) => onSenderChange(onTrigger, v)"
+              @submit="onSenderSubmit"
+              @cancel="() => abort()"
+              @key-down="onKeyDown"
+              @paste-file="onPasteFile"
+            >
+              <template #header>
+                <Sender.Header
+                  :title="locale.uploadFile"
+                  :styles="{ content: { padding: 0 } }"
+                  :open="attachmentsOpen"
+                  force-render
+                  @open-change="(val) => (attachmentsOpen = val)"
+                >
+                  <Attachments
+                    ref="attachmentsRef"
+                    :before-upload="() => false"
+                    :items="files"
+                    :placeholder="attachmentsPlaceholder"
+                    @change="onAttachmentsChange"
+                  />
+                </Sender.Header>
+              </template>
+              <template #prefix>
+                <Button
+                  type="text"
+                  :icon="h(PaperClipOutlined, { style: { fontSize: '18px' } })"
+                  @click="attachmentsOpen = !attachmentsOpen"
+                />
+              </template>
+            </Sender>
+          </template>
+        </Suggestion>
+      </Flex>
+    </div>
   </div>
-));
-</script>
+</template>
