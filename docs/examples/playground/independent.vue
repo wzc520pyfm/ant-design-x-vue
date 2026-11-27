@@ -35,7 +35,10 @@ import {
 import { Avatar, Button, Flex, message, Space, Spin, theme } from 'ant-design-vue';
 import { computed, ref, watch } from 'vue';
 import dayjs from 'dayjs';
-import { useData } from 'vitepress'
+import { computed, defineComponent, provide, ref, watch } from 'vue';
+import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
+import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
+import { usePlaygroundShell } from '../../examples-v2/_shared/playground-shell';
 
 type BubbleDataType = {
   role: string;
@@ -148,17 +151,115 @@ const SENDER_PROMPTS: PromptsProps['items'] = [
   },
 ];
 
-// ==================== Style ====================
-const { token } = theme.useToken();
-const styles = computed(() => {
-  return {
-    layout: {
-      width: '100%',
-      minWidth: 0,
-      height: '722px',
-      display: 'flex',
-      background: `${token.value.colorBgContainer}`,
-      'font-family': `AlibabaPuHuiTi, ${token.value.fontFamily}, sans-serif`,
+const THOUGHT_CHAIN_CONFIG = {
+  loading: { title: locale.modelIsRunning, status: 'loading' as const },
+  updating: { title: locale.modelIsRunning, status: 'loading' as const },
+  success: { title: locale.modelExecutionCompleted, status: 'success' as const },
+  error: { title: locale.executionFailed, status: 'error' as const },
+  abort: { title: locale.aborted, status: 'abort' as const },
+};
+
+const historyMessageFactory = (conversationKey: string) => HISTORY_MESSAGES[conversationKey] || [];
+
+const chatHandlers = ref<ChatHandlers>({});
+provide('playgroundChatHandlers', chatHandlers);
+
+const ThinkComponent = defineComponent({
+  name: 'PlaygroundIndependentThink',
+  props: {
+    streamStatus: { type: String, default: 'done' },
+  },
+  setup(props, { slots }) {
+    return () => (
+      <Think
+        title={props.streamStatus === 'done' ? locale.completeThinking : `${locale.deepThinking}...`}
+        loading={props.streamStatus !== 'done'}
+      >
+        {slots.default?.()}
+      </Think>
+    );
+  },
+});
+
+const Footer = defineComponent({
+  name: 'PlaygroundIndependentFooter',
+  props: {
+    id: { type: [String, Number], default: undefined },
+    content: { type: String, default: '' },
+    status: { type: String, default: undefined },
+    extraInfo: { type: Object as () => ChatMessage['extraInfo'], default: undefined },
+  },
+  setup(props) {
+    return () => {
+      if (props.status === 'updating' || props.status === 'loading') return null;
+      const items = [
+        {
+          key: 'pagination',
+          actionRender: <Pagination simple total={1} pageSize={1} />,
+        },
+        {
+          key: 'retry',
+          label: locale.retry,
+          icon: <SyncOutlined />,
+          onItemClick: () => {
+            if (props.id != null) {
+              chatHandlers.value.onReload?.(String(props.id), { userAction: 'retry' } as never);
+            }
+          },
+        },
+        {
+          key: 'copy',
+          actionRender: <Actions.Copy text={props.content} />,
+        },
+        {
+          key: 'audio',
+          actionRender: (
+            <Actions.Audio onClick={() => { message.info(locale.isMock); }} />
+          ),
+        },
+        {
+          key: 'feedback',
+          actionRender: (
+            <Actions.Feedback
+              styles={{ liked: { color: '#f759ab' } }}
+              value={props.extraInfo?.feedback || 'default'}
+              onChange={(val) => {
+                if (props.id != null) {
+                  chatHandlers.value.setMessage?.(String(props.id), () => ({
+                    extraInfo: { feedback: val },
+                  }));
+                  message.success(`${props.id}: ${val}`);
+                } else {
+                  message.error('has no id!');
+                }
+              }}
+            />
+          ),
+        },
+      ];
+      return props.id != null ? (
+        <div style={{ display: 'flex' }}>
+          <Actions items={items} />
+        </div>
+      ) : null;
+    };
+  },
+});
+
+const getRole = (className: string): BubbleListProps['role'] => ({
+  assistant: {
+    placement: 'start',
+    header: (_: unknown, { status }: { status?: string }) => {
+      const config = THOUGHT_CHAIN_CONFIG[status as keyof typeof THOUGHT_CHAIN_CONFIG];
+      return config ? (
+        <ThoughtChain.Item
+          style={{ marginBottom: 8 }}
+          status={config.status as ThoughtChainItemProps['status']}
+          variant="solid"
+          icon={<GlobalOutlined />}
+          title={config.title}
+        />
+      ) : null;
     },
     // sider 样式
     sider: {
@@ -257,6 +358,8 @@ const messageHistory = ref<Record<string, any>>({});
 
 const conversations = ref(DEFAULT_CONVERSATIONS_ITEMS);
 const curConversation = ref(DEFAULT_CONVERSATIONS_ITEMS[0].key);
+
+const provider = createLiveGlmProvider(() => activeConversationKey.value, { thinkingDisabled: true });
 
 const attachmentsOpen = ref(false);
 const attachedFiles = ref<AttachmentsProps['items']>([]);

@@ -37,7 +37,7 @@ import { Button, Flex, Image, Popover, Space, message, theme } from 'ant-design-
 import dayjs from 'dayjs';
 import { computed, defineComponent, h, ref } from 'vue';
 import { OpenAIOutlined } from '../../examples-v2/_shared/openai-outlined';
-import { createGlmProviderFactory } from '../../examples-v2/_shared/playground-glm-provider';
+import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
 
 const { token } = theme.useToken();
@@ -137,8 +137,6 @@ const MOCK_QUESTIONS = [
   locale.whatComponentsAreInAntDesignX,
   locale.howToQuicklyInstallAndImportComponents,
 ];
-
-const provider = createGlmProviderFactory({ thinkingDisabled: true })('copilot');
 
 const ThinkComponent = defineComponent({
   name: 'PlaygroundCopilotThinkSetup',
@@ -311,18 +309,26 @@ const {
   defaultActiveConversationKey: DEFAULT_CONVERSATIONS_ITEMS[0].key,
 });
 
-const { onRequest, messages, isRequesting, abort } = useXChat({
-  provider,
-  conversationKey: activeConversationKey,
-  defaultMessages: ({ conversationKey }) => historyMessageFactory(String(conversationKey ?? '')),
-  requestPlaceholder: () => ({
-    content: locale.noData,
-    role: 'assistant',
-  }),
-  requestFallback: (_: unknown, { error, errorInfo, messageInfo }: any) => {
-    if (error?.name === 'AbortError') {
-      return {
-        content: messageInfo?.message?.content || locale.requestAborted,
+    const {
+      conversations,
+      activeConversationKey,
+      setActiveConversationKey,
+      addConversation,
+      getConversation,
+      setConversation,
+    } = useXConversations({
+      defaultConversations: DEFAULT_CONVERSATIONS_ITEMS,
+      defaultActiveConversationKey: DEFAULT_CONVERSATIONS_ITEMS[0].key,
+    });
+
+    const provider = createLiveGlmProvider(() => activeConversationKey.value, { thinkingDisabled: true });
+
+    const { onRequest, messages, isRequesting, abort } = useXChat({
+      provider,
+      conversationKey: activeConversationKey,
+      defaultMessages: ({ conversationKey }) => historyMessageFactory(String(conversationKey ?? '')),
+      requestPlaceholder: () => ({
+        content: locale.noData,
         role: 'assistant',
       };
     }
