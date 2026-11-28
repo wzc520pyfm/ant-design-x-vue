@@ -472,7 +472,8 @@ watch(
 );
 
 function onSubmit(val: string) {
-  if (!val || isRequesting.value) return false;
+  if (!val || !activeConversationKey.value) return false;
+  if (isRequesting.value || provider.request.isRequesting) return false;
   onRequest({
     messages: [{ role: 'user', content: val }],
   });
@@ -480,15 +481,19 @@ function onSubmit(val: string) {
   return true;
 }
 
-  if (loading.value) {
-    message.error('Request is in progress, please wait for the request to complete.');
-    return;
+function switchConversation(key: string | undefined) {
+  if (key === activeConversationKey.value) return;
+  if (isRequesting.value || provider.request.isRequesting) {
+    abort();
   }
+  setActiveConversationKey(key as string);
+}
 
-  onRequest({
-    stream: true,
-    message: { role: 'user', content: val },
-  });
+const cardStyle = {
+  flex: 1,
+  backgroundImage: 'linear-gradient(123deg, #e5f4ff 0%, #efe7ff 100%)',
+  borderRadius: '12px',
+  border: 'none',
 };
 
 const chatStyle = computed(() => ({
@@ -514,76 +519,61 @@ defineRender(() => (
           style={{ flex: 1, overflowY: 'auto', marginTop: 12 }}
           creation={{
             onClick: () => {
-              const newList = conversations.value.filter((item) => item.key !== conversation.key);
-              const newKey = newList?.[0]?.key;
-              conversations.value = newList;
-              // The delete operation modifies curConversation and triggers onActiveChange, so it needs to be executed with a delay to ensure it overrides correctly at the end.
-              // This feature will be fixed in a future version.
-              setTimeout(() => {
-                if (conversation.key === curConversation.value) {
-                  curConversation.value = newKey || '';
-                  setMessages(messageHistory.value?.[newKey] || []);
-                }
-              }, 200);
+              if (!messages.value.length) {
+                message.error(locale.itIsNowANewConversation);
+                return;
+              }
+              const now = dayjs().valueOf().toString();
+              addConversation({
+                key: now,
+                label: `${locale.newConversation} ${conversations.value.length + 1}`,
+                group: locale.today,
+              });
+              switchConversation(now);
             },
-          },
-        ],
-      })}
-    />
-
-    <div style={styles.value.siderFooter}>
-      <Avatar size={24} />
-      <Button type="text" icon={<QuestionCircleOutlined />} />
-    </div>
-  </div>
-));
-
-const chatList = computed(() => (
-  <div style={styles.value.chatList}>
-    {messages.value?.length ? (
-      /* 🌟 消息列表 */
-      <Bubble.List
-        items={messages.value?.map((i) => ({
-          ...i.message,
-          styles: {
-            content: i.status === 'loading' ? styles.value.loadingMessage : undefined,
-          },
-          typing: i.status === 'loading' ? { step: 5, interval: 20, suffix: <>💗</> } : false,
-        }))}
-        style={{ height: '100%', maxWidth: '700px', margin: '0 auto' }}
-        roles={{
-          assistant: {
-            placement: 'start',
-            footer: (
-              <div style={{ display: 'flex' }}>
-                <Button type="text" size="small" icon={<ReloadOutlined />} />
-                <Button type="text" size="small" icon={<CopyOutlined />} />
-                <Button type="text" size="small" icon={<LikeOutlined />} />
-                <Button type="text" size="small" icon={<DislikeOutlined />} />
-              </div>
-            ),
-            loadingRender: () => <Spin size="small" />,
-          },
-          user: { placement: 'end' },
-        }}
-      />
-    ) : (
-      <Space
-        direction="vertical"
-        size={16}
-        style={styles.value.placeholder}
-      >
-        <Welcome
-          variant="borderless"
-          icon="https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*s5sNRo5LjfQAAAAAAAAAAAAADgCCAQ/fmt.webp"
-          title="Hello, I'm Ant Design X Vue"
-          description="Base on Ant Design, AGI product interface solution, create a better intelligent vision~"
-          extra={
-            <Space>
-              <Button icon={<ShareAltOutlined />} />
-              <Button icon={<EllipsisOutlined />} />
-            </Space>
-          }
+          }}
+          items={conversations.value.map(({ key, label, ...other }) => ({
+            key,
+            label: key === activeConversationKey.value ? `[${locale.curConversation}]${label}` : label,
+            ...other,
+          }))}
+          activeKey={activeConversationKey.value}
+          onActiveChange={(key: string) => switchConversation(key)}
+          groupable
+          styles={{ item: { padding: '0 8px' } }}
+          menu={(conversation: { key: string; label?: unknown }) => ({
+            items: [
+              {
+                label: locale.rename,
+                key: 'rename',
+                icon: <EditOutlined />,
+                onClick: () => {
+                  const current = String(conversation.label ?? '');
+                  const next = window.prompt(locale.rename, current.replace(/^\[.*?\]/, ''))?.trim();
+                  if (!next) return;
+                  setConversations(
+                    conversations.value.map((item) =>
+                      item.key === conversation.key ? { ...item, label: next } : item,
+                    ),
+                  );
+                },
+              },
+              {
+                label: locale.delete,
+                key: 'delete',
+                icon: <DeleteOutlined />,
+                danger: true,
+                onClick: () => {
+                  const next = conversations.value.filter((item) => item.key !== conversation.key);
+                  const nextKey = next[0]?.key;
+                  setConversations(next);
+                  if (conversation.key === activeConversationKey.value) {
+                    switchConversation(nextKey);
+                  }
+                },
+              },
+            ],
+          })}
         />
         <div style={{ borderTop: '1px solid var(--ant-color-border-secondary, #f0f0f0)', height: 40, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Avatar size={24} />

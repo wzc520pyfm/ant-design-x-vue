@@ -1,5 +1,5 @@
-<script setup lang="ts">
-defineOptions({ name: 'PlaygroundCopilotSetup' });
+<script setup lang="tsx">
+defineOptions({ name: 'PlaygroundCopilot' });
 
 import {
   AppstoreAddOutlined,
@@ -345,8 +345,17 @@ const {
       },
     });
 
+    function switchConversation(key: string) {
+      if (key === activeConversationKey.value) return;
+      if (isRequesting.value || provider.request.isRequesting) {
+        abort();
+      }
+      setActiveConversationKey(key);
+    }
+
     const handleUserSubmit = (val: string) => {
-      if (!val || isRequesting.value) return false;
+      if (!val || !activeConversationKey.value) return false;
+      if (isRequesting.value || provider.request.isRequesting) return false;
       onRequest({
         messages: [{ role: 'user', content: val }],
       });
@@ -391,7 +400,7 @@ const {
                     label: locale.newSession,
                     group: locale.today,
                   });
-                  setActiveConversationKey(timeNow);
+                  switchConversation(timeNow);
                 } else {
                   message.error(locale.itIsNowANewConversation);
                 }
@@ -409,7 +418,7 @@ const {
                   )}
                   activeKey={activeConversationKey.value}
                   groupable
-                  onActiveChange={setActiveConversationKey}
+                  onActiveChange={switchConversation}
                   styles={{ item: { padding: '0 8px' } }}
                   style={styles.value.conversations}
                 />
