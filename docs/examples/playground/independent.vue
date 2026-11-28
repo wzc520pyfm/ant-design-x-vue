@@ -278,15 +278,29 @@ const getRole = (className: string): BubbleListProps['role'] => ({
         />
       ) : null;
     },
-    // sider 样式
-    sider: {
-      background: `${token.value.colorBgLayout}80`,
-      width: '280px',
-      height: '100%',
-      display: 'flex',
-      'flex-direction': 'column',
-      padding: '0 12px',
-      'box-sizing': 'border-box',
+    footer: (content: string, { status, key, extraInfo }: any) => (
+      <Footer
+        content={typeof content === 'string' ? content : ''}
+        status={status}
+        extraInfo={extraInfo as ChatMessage['extraInfo']}
+        id={key as string}
+      />
+    ),
+    contentRender: (content: any, { status }: { status?: string }) => {
+      const text = typeof content === 'string' ? content : '';
+      // Keep blank lines so Markdown headings / hr / lists parse as blocks.
+      return (
+        <XMarkdown
+          paragraphTag="div"
+          content={text}
+          components={{ think: ThinkComponent }}
+          className={className}
+          streaming={{
+            hasNextChunk: status === 'updating',
+            enableAnimation: true,
+          }}
+        />
+      );
     },
     logo: {
       display: 'flex',

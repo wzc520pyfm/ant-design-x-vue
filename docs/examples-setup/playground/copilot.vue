@@ -167,11 +167,13 @@ const role: BubbleListProps['role'] = {
         h(Button, { type: 'text', size: 'small', icon: h(DislikeOutlined) }),
       ]),
     contentRender(content: string) {
-      const newContent = String(content ?? '').replace(/\n\n/g, '<br/><br/>');
-      return h(XMarkdown, {
-        content: newContent,
-        components: { think: ThinkComponent },
-      });
+      // Keep blank lines so Markdown headings / hr / lists parse as blocks.
+      return (
+        <XMarkdown
+          content={String(content ?? '')}
+          components={{ think: ThinkComponent }}
+        />
+      );
     },
   },
   user: { placement: 'end' },
