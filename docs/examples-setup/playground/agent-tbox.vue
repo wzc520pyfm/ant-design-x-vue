@@ -92,7 +92,8 @@ const t = {
   ErrThinking: '思考出错',
 };
 
-const shell = usePlaygroundShell('720px', '16px');
+/** React docs: compact iframe="800" */
+const shell = usePlaygroundShell('800px', '16px');
 const logo = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original';
 const welcomeIcon = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*s5sNRo5LjfQAAAAAAAAAAAAADgCCAQ/fmt.webp';
 
@@ -394,20 +395,12 @@ const bubbleItems = computed(() =>
   })),
 );
 
-const sideStyle = computed(() => ({
-  ...shell.sideStyle.value,
-  width: '280px',
-  padding: '0 12px',
-  display: 'flex',
-  flexDirection: 'column' as const,
-  height: '100%',
-}));
-
 const chatStyle = computed(() => ({
   ...shell.mainStyle.value,
   paddingBlock: '24px',
   paddingInline: 0,
   height: '100%',
+  width: 'calc(100% - 280px)',
   display: 'flex',
   flexDirection: 'column' as const,
   justifyContent: 'space-between',
@@ -482,6 +475,103 @@ function sendCurrent() {
     inputValue.value = '';
   }
 }
+
+defineRender(() => (
+  <XProvider>
+    <div class="ax-playground-root" style={shell.shellStyle.value}>
+      <div style={shell.sideStyle.value}>
+        <div style={shell.logoStyle.value}>
+          <img src={logo} width={24} height={24} alt="logo" draggable={false} />
+          <span style={{ fontWeight: 700, fontSize: '16px', color: 'inherit' }}>Ant Design X</span>
+        </div>
+        <Conversations
+          style={{ flex: 1, overflowY: 'auto', marginTop: '12px' }}
+          creation={{ onClick: onCreateConversation }}
+          items={conversationItems.value}
+          activeKey={activeConversationKey.value}
+          onActiveChange={setActiveConversationKey}
+          groupable
+          styles={{ item: { padding: '0 8px' } }}
+          menu={conversationMenu}
+        />
+        <div
+          style={{
+            borderTop: '1px solid var(--ant-color-border-secondary, #f0f0f0)',
+            height: '40px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Avatar size={24} />
+          <Button type="text" icon={helpIcon} />
+        </div>
+      </div>
+
+      <div class="ax-tbox-chat" style={chatStyle.value}>
+        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+          {messages.value.length ? (
+            <Bubble.List
+              ref={listRef as any}
+              items={bubbleItems.value}
+              styles={{ root: { maxWidth: 940 } }}
+              role={role}
+            />
+          ) : (
+            <Flex
+              vertical
+              gap={16}
+              align="center"
+              style={{ maxWidth: '840px', width: '100%', padding: '24px', boxSizing: 'border-box' }}
+            >
+              <Welcome
+                class="ax-tbox-welcome"
+                variant="borderless"
+                icon={welcomeIcon}
+                title={t.helloAntdXTboxAgent}
+                description={t.antdXTboxDescription}
+                styles={{ icon: { height: '64px' } }}
+                extra={welcomeExtra}
+              />
+              <Flex gap={16} style={{ width: '100%' }}>
+                <Prompts
+                  class="ax-playground-chat-prompt ax-tbox-prompts"
+                  items={[HOT_TOPICS]}
+                  styles={hotTopicsStyles}
+                  onItemClick={ask}
+                />
+                <Prompts
+                  class="ax-playground-chat-prompt ax-tbox-prompts"
+                  items={[DESIGN_GUIDE]}
+                  styles={designGuideStyles}
+                  onItemClick={ask}
+                />
+              </Flex>
+            </Flex>
+          )}
+        </div>
+
+        <Flex vertical gap={12} justify="center" style={{ marginInline: '24px' }}>
+          <Prompts
+            items={SENDER_PROMPTS}
+            onItemClick={ask}
+            styles={{ item: { padding: '6px 12px' } }}
+            style={{ width: '100%', maxWidth: '840px', margin: '0 auto', color: 'inherit' }}
+          />
+          <Sender
+            style={{ width: '100%', maxWidth: '840px', margin: '0 auto' }}
+            value={inputValue.value}
+            loading={isRequesting.value}
+            placeholder={t.askMeAnything}
+            onUpdate:value={(v: string) => { inputValue.value = v; }}
+            onSubmit={sendCurrent}
+            onCancel={() => abort()}
+          />
+        </Flex>
+      </div>
+    </div>
+  </XProvider>
+));
 </script>
 
 <template>

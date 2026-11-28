@@ -226,13 +226,13 @@ const styles = computed(() => ({
 }));
 
 const workareaStyles = computed(() => ({
+  /** React docs: compact iframe="1200" */
   copilotWrapper: {
     width: '100%',
-    height: 'min(100vh, 720px)',
+    height: '1200px',
     display: 'flex',
-    border: `1px solid ${token.value.colorBorderSecondary}`,
-    borderRadius: `${token.value.borderRadiusLG}px`,
     overflow: 'hidden',
+    background: token.value.colorBgContainer,
   },
   workarea: {
     flex: 1,
@@ -557,96 +557,11 @@ const conversationItems = computed(() =>
   ),
 );
 
-const bubbleItems = computed(() =>
-  messages.value?.map((i) => ({
-    ...i.message,
-    key: i.id,
-    status: i.status,
-    loading: i.status === 'loading',
-  })),
-);
-
-const promptItems = MOCK_QUESTIONS.map((i) => ({ key: i, description: i }));
-
-function handleUserSubmit(val: string) {
-  if (!val) return;
-  onRequest({
-    messages: [{ role: 'user', content: val }],
-  });
-  listRef.value?.scrollTo?.({ top: 'bottom' });
-
-  const conversation = getConversation(activeConversationKey.value);
-  if (conversation?.label === locale.newSession) {
-    setConversation(activeConversationKey.value, {
-      ...conversation,
-      label: val.slice(0, 20),
-    });
-  }
-}
-
-function onPasteFile(fileList: FileList) {
-  for (const file of Array.from(fileList)) {
-    attachmentsRef.value?.upload?.(file);
-  }
-  attachmentsOpen.value = true;
-}
-
-function createNewSession() {
-  if (messages.value?.length) {
-    const timeNow = dayjs().valueOf().toString();
-    addConversation({
-      key: timeNow,
-      label: locale.newSession,
-      group: locale.today,
-    });
-    setActiveConversationKey(timeNow);
-  } else {
-    message.error(locale.itIsNowANewConversation);
-  }
-}
-
-function setCopilotOpen(val: boolean) {
-  copilotOpen.value = val;
-}
-
-function onAttachmentsChange(info: { fileList: NonNullable<AttachmentsProps['items']> }) {
-  files.value = info.fileList;
-}
-
-function attachmentsPlaceholder(type: string) {
-  return type === 'drop'
-    ? { title: locale.dropFileHere }
-    : {
-        icon: h(CloudUploadOutlined),
-        title: locale.uploadFiles,
-        description: locale.clickOrDragFilesToUpload,
-      };
-}
-
-function onPromptItemClick(info: { data?: { description?: string } }) {
-  handleUserSubmit(String(info?.data?.description ?? ''));
-}
-
-function onSuggestionSelect(itemVal: string) {
-  inputValue.value = `[${itemVal}]:`;
-}
-
-function onSenderChange(onTrigger: (v?: boolean) => void, v: string) {
-  onTrigger(v === '/');
-  inputValue.value = v;
-}
-
-function onSenderSubmit() {
-  handleUserSubmit(inputValue.value);
-  inputValue.value = '';
-}
-</script>
-
-<template>
-  <div :style="workareaStyles.copilotWrapper">
-    <div :style="workareaStyles.workarea">
-      <div :style="workareaStyles.workareaHeader">
-        <div :style="workareaStyles.headerTitle">
+defineRender(() => (
+  <div class="ax-playground-root" style={workareaStyles.value.copilotWrapper}>
+    <div style={workareaStyles.value.workarea}>
+      <div style={workareaStyles.value.workareaHeader}>
+        <div style={workareaStyles.value.headerTitle}>
           <img
             src="https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original"
             draggable={false}

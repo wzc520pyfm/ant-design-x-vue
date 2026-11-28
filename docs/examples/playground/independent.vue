@@ -53,7 +53,8 @@ type ChatHandlers = {
   isLatestAssistant?: (id: string | number) => boolean;
 };
 
-const shell = usePlaygroundShell('720px', '0');
+/** React docs: compact iframe="800" */
+const shell = usePlaygroundShell('800px', '0');
 const logo = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original';
 const welcomeIcon = 'https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*s5sNRo5LjfQAAAAAAAAAAAAADgCCAQ/fmt.webp';
 
@@ -490,75 +491,28 @@ function onSubmit(val: string) {
   });
 };
 
-// ==================== Nodes ====================
-const chatSider = computed(() => (
-  <div style={styles.value.sider}>
-    <div style={styles.value.logo}>
-      <img
-        src="https://mdn.alipayobjects.com/huamei_iwk9zp/afts/img/A*eco6RrQhxbMAAAAAAAAAAAAADgCCAQ/original"
-        draggable={false}
-        alt="logo"
-        width={24}
-        height={24}
-      />
-      <span style={styles.value.logoTitle}>Ant Design X</span>
-    </div>
+const chatStyle = computed(() => ({
+  ...shell.mainStyle.value,
+  padding: 0,
+  height: '100%',
+  width: 'calc(100% - 280px)',
+  display: 'flex',
+  flexDirection: 'column' as const,
+  justifyContent: 'space-between',
+  minWidth: 0,
+}));
 
-    <Button
-      onClick={() => {
-        if (loading.value) {
-          message.error(
-            'Message is Requesting, you can create a new conversation after request done or abort it right now...',
-          );
-          return;
-        }
-
-        const now = dayjs().valueOf().toString();
-        conversations.value = [
-          {
-            key: now,
-            label: `New Conversation ${conversations.value.length + 1}`,
-            group: 'Today',
-          },
-          ...conversations.value,
-        ];
-        curConversation.value = now;
-        messages.value = [];
-      }}
-      type="link"
-      style={styles.value.addBtn}
-      icon={<PlusOutlined />}
-    >
-      New Conversation
-    </Button>
-
-    <Conversations
-      items={conversations.value}
-      style={styles.value.conversations}
-      activeKey={curConversation.value}
-      onActiveChange={async (val) => {
-        abortController.value?.abort();
-        // The abort execution will trigger an asynchronous requestFallback, which may lead to timing issues.
-        // In future versions, the sessionId capability will be added to resolve this problem.
-        setTimeout(() => {
-          curConversation.value = val;
-          messages.value = messageHistory.value?.[val] || [];
-        }, 100);
-      }}
-      groupable
-      styles={{ item: { padding: '0 8px' } }}
-      menu={(conversation) => ({
-        items: [
-          {
-            label: 'Rename',
-            key: 'rename',
-            icon: <EditOutlined />,
-          },
-          {
-            label: 'Delete',
-            key: 'delete',
-            icon: <DeleteOutlined />,
-            danger: true,
+defineRender(() => (
+  <XProvider>
+    <div class="ax-playground-root" style={shell.shellStyle.value}>
+      <div style={shell.sideStyle.value}>
+        <div style={shell.logoStyle.value}>
+          <img src={logo} width={24} height={24} alt="logo" draggable={false} />
+          <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit' }}>Ant Design X</span>
+        </div>
+        <Conversations
+          style={{ flex: 1, overflowY: 'auto', marginTop: 12 }}
+          creation={{
             onClick: () => {
               const newList = conversations.value.filter((item) => item.key !== conversation.key);
               const newKey = newList?.[0]?.key;
@@ -669,6 +623,7 @@ const chatList = computed(() => (
               />
               <Flex gap={16} justify="center" style={{ width: '100%' }}>
                 <Prompts
+                  class="ax-playground-chat-prompt"
                   items={[HOT_TOPICS]}
                   styles={{
                     list: { height: '100%' },
@@ -678,6 +633,7 @@ const chatList = computed(() => (
                   onItemClick={(info: { data: { description?: string } }) => onSubmit(String(info.data.description || ''))}
                 />
                 <Prompts
+                  class="ax-playground-chat-prompt"
                   items={[DESIGN_GUIDE]}
                   styles={{
                     item: cardStyle,
@@ -696,7 +652,7 @@ const chatList = computed(() => (
               items={SENDER_PROMPTS}
               onItemClick={(info: { data: { description?: string } }) => onSubmit(String(info.data.description || ''))}
               styles={{ item: { padding: '6px 12px' } }}
-              style={{ width: '100%', maxWidth: 840 }}
+              style={{ width: '100%', maxWidth: 840, color: 'inherit' }}
             />
           )}
           <Sender
@@ -732,9 +688,9 @@ const chatList = computed(() => (
             }}
           />
         </Flex>
-      </Space>
-    )}
-  </div>
+      </div>
+    </div>
+  </XProvider>
 ));
 const senderHeader = computed(() => (
   <Sender.Header
