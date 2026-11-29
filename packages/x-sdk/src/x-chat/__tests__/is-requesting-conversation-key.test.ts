@@ -130,4 +130,112 @@ describe('isRequesting with conversationKey', () => {
     await nextTick();
     expect(chat.isRequesting.value).toBe(false);
   });
+
+  it('keeps loading for another instance that shares the same conversationKey', async () => {
+    vi.useRealTimers();
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const gateA = new Promise<void>((r) => {
+      releaseA = r;
+    });
+    const gateB = new Promise<void>((r) => {
+      releaseB = r;
+    });
+    const conversationKey = ref('shared');
+    const chatA = useXChat({
+      provider: new DefaultChatProvider({
+        request: XRequest('http://localhost:8000/a', {
+          manual: true,
+          fetch: async () => {
+            await gateA;
+            return new Response('{"content":"a"}', {
+              headers: { 'Content-Type': 'application/json' },
+            });
+          },
+        }),
+      }),
+      conversationKey,
+    } as any);
+    const chatB = useXChat({
+      provider: new DefaultChatProvider({
+        request: XRequest('http://localhost:8000/b', {
+          manual: true,
+          fetch: async () => {
+            await gateB;
+            return new Response('{"content":"b"}', {
+              headers: { 'Content-Type': 'application/json' },
+            });
+          },
+        }),
+      }),
+      conversationKey,
+    } as any);
+
+    chatA.onRequest({ messages: [{ role: 'user', content: 'a' }] } as any);
+    chatB.onRequest({ messages: [{ role: 'user', content: 'b' }] } as any);
+    await nextTick();
+    expect(chatA.isRequesting.value).toBe(true);
+    expect(chatB.isRequesting.value).toBe(true);
+
+    releaseA();
+    await sleep(50);
+    await nextTick();
+    expect(chatA.isRequesting.value).toBe(true);
+    expect(chatB.isRequesting.value).toBe(true);
+
+    releaseB();
+    await sleep(50);
+    await nextTick();
+    expect(chatA.isRequesting.value).toBe(false);
+    expect(chatB.isRequesting.value).toBe(false);
+  });
+
+  it('does not leave a superseded conversation key stuck requesting', async () => {
+    vi.useRealTimers();
+    const gates: Array<() => void> = [];
+    const provider = new DefaultChatProvider({
+      request: XRequest('http://localhost:8000/', {
+        manual: true,
+        fetch: async () => {
+          await new Promise<void>((r) => {
+            gates.push(r);
+          });
+          return new Response('{"content":"ok"}', {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      }),
+    });
+    const conversationKey = ref('c1');
+    const chat = useXChat({
+      provider,
+      conversationKey,
+    } as any);
+
+    chat.onRequest({ messages: [{ role: 'user', content: 'c1' }] } as any);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    conversationKey.value = 'c2';
+    await nextTick();
+    chat.onRequest({ messages: [{ role: 'user', content: 'c2' }] } as any);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    // Superseded c1 must not stay claimed after switching back.
+    conversationKey.value = 'c1';
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+
+    conversationKey.value = 'c2';
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    for (const release of gates) {
+      release();
+    }
+    await sleep(50);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+  });
 });

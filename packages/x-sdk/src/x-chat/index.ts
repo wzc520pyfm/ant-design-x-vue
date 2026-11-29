@@ -71,10 +71,30 @@ function toArray<T>(item: T | T[]): T[] {
   return Array.isArray(item) ? item : [item];
 }
 
-// Reactive so Map mutations invalidate isRequesting even when the local ref
-// assignment is a no-op (e.g. start c2 while c1 is still streaming).
-const IsRequestingMap = reactive(new Map<string | number, boolean>());
+// Reactive claim sets per conversation key. Multiple useXChat instances (or a
+// superseded in-flight request) may share a key; loading stays true until the
+// last claim is released. Mutations invalidate even when the local ref is a no-op.
+const IsRequestingMap = reactive(new Map<string | number, Set<symbol>>());
 
+function claimRequesting(key: string | number, claimId: symbol) {
+  let claims = IsRequestingMap.get(key);
+  if (!claims) {
+    claims = reactive(new Set<symbol>());
+    IsRequestingMap.set(key, claims);
+  }
+  claims.add(claimId);
+}
+
+function releaseRequesting(key: string | number, claimId: symbol) {
+  const claims = IsRequestingMap.get(key);
+  if (!claims) {
+    return;
+  }
+  claims.delete(claimId);
+  if (claims.size === 0) {
+    IsRequestingMap.delete(key);
+  }
+}
 export default function useXChat<
   ChatMessage extends SimpleType = string,
   ParsedMessage extends SimpleType = ChatMessage,
@@ -95,7 +115,9 @@ export default function useXChat<
     AbstractXRequestClass<Input, Output, ChatMessage> | undefined
   >(undefined);
   const isRequesting = ref<boolean>(false);
-
+  // Claim owned by this instance's in-flight request. Released on complete or
+  // when a newer run on the same provider supersedes it (callbacks suppressed).
+  let activeRequestClaim: { id: symbol; key?: string | number } | null = null;
   const conversationKeyRef: ShallowRef<any> =
     conversationKey && typeof conversationKey === 'object' && 'value' in (conversationKey as any)
       ? (conversationKey as ShallowRef<any>)
@@ -301,27 +323,47 @@ export default function useXChat<
       return msg;
     };
 
-    // Capture the key this request started under. Completion must delete that entry
-    // even if conversationKeyRef has switched mid-flight (shared IsRequestingMap).
+    // Capture the key this request started under. Completion must release that
+    // claim even if conversationKeyRef has switched mid-flight.
     const requestKey = conversationKeyRef.value;
+    const requestClaimId = Symbol('x-chat-request');
+    let claimReleased = false;
+    const releaseClaim = () => {
+      if (claimReleased) {
+        return;
+      }
+      claimReleased = true;
+      if (requestKey !== undefined && requestKey !== null) {
+        releaseRequesting(requestKey, requestClaimId);
+      }
+      // Only the active claim may clear the local flag — a superseded request's
+      // late callback must not flip loading off for a newer in-flight run.
+      if (activeRequestClaim?.id === requestClaimId) {
+        activeRequestClaim = null;
+        isRequesting.value = false;
+      }
+    };
+
+    // Same provider aborts the previous run and suppresses its callbacks — release
+    // that claim here so the old key does not stay stuck requesting.
+    if (activeRequestClaim) {
+      if (activeRequestClaim.key !== undefined) {
+        releaseRequesting(activeRequestClaim.key, activeRequestClaim.id);
+      }
+      activeRequestClaim = null;
+    }
 
     provider.injectRequest({
       onUpdate: (chunk: Output, headers: Headers) => {
         return updateMessage('updating', chunk, [], headers);
       },
       onSuccess: (chunks: Output[], headers: Headers) => {
-        // Update Map before the ref so sync watchers of isRequesting see a consistent value.
-        if (requestKey !== undefined && requestKey !== null) {
-          IsRequestingMap.delete(requestKey);
-        }
-        isRequesting.value = false;
+        // Release claim before flipping the local ref for sync watchers.
+        releaseClaim();
         return updateMessage('success', undefined as unknown as Output, chunks, headers);
       },
       onError: async (error: Error, errorInfo?: any) => {
-        if (requestKey !== undefined && requestKey !== null) {
-          IsRequestingMap.delete(requestKey);
-        }
-        isRequesting.value = false;
+        releaseClaim();
         if (requestFallback) {
           let fallbackMsg: ChatMessage;
           if (typeof requestFallback === 'function') {
@@ -367,7 +409,10 @@ export default function useXChat<
       },
     });
     if (requestKey !== undefined && requestKey !== null) {
-      IsRequestingMap.set(requestKey, true);
+      claimRequesting(requestKey, requestClaimId);
+      activeRequestClaim = { key: requestKey, id: requestClaimId };
+    } else {
+      activeRequestClaim = { id: requestClaimId };
     }
     isRequesting.value = true;
     provider.request.run(provider.transformParams(requestParams, provider.request.options));
@@ -436,14 +481,14 @@ export default function useXChat<
     });
   };
 
-  // Track local ref (no-key path) and reactive IsRequestingMap (keyed path).
+  // Track local ref (no-key path) and reactive claim sets (keyed path).
   // React re-reads its Map on every setState; Vue needs the Map itself reactive
   // so a keyed start still invalidates when local is already true.
   const isRequestingComputed = computed(() => {
     const local = isRequesting.value;
     const k = conversationKeyRef.value;
     if (k !== undefined && k !== null) {
-      return IsRequestingMap.get(k) || false;
+      return (IsRequestingMap.get(k)?.size ?? 0) > 0;
     }
     return local;
   });
