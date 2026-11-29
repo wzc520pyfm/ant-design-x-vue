@@ -1,39 +1,46 @@
 <script setup lang="tsx">
-import {
-  Attachments,
-  type AttachmentsProps,
-  Bubble,
-  Conversations,
-  Prompts,
-  type PromptsProps,
-  Sender,
-  Welcome,
-  useXAgent,
-  useLegacyXChat,
-} from 'ant-design-x-vue';
+defineOptions({ name: 'PlaygroundIndependent' });
+
 import {
   AppstoreAddOutlined,
-  AppstoreOutlined,
   CloudUploadOutlined,
   CommentOutlined,
-  CopyOutlined,
   DeleteOutlined,
-  DislikeOutlined,
   EditOutlined,
   EllipsisOutlined,
   FileSearchOutlined,
+  GlobalOutlined,
   HeartOutlined,
-  LikeOutlined,
   PaperClipOutlined,
-  PlusOutlined,
+  AppstoreOutlined,
   QuestionCircleOutlined,
-  ReloadOutlined,
   ScheduleOutlined,
   ShareAltOutlined,
   SmileOutlined,
+  SyncOutlined,
 } from '@ant-design/icons-vue';
-import { Avatar, Button, Flex, message, Space, Spin, theme } from 'ant-design-vue';
-import { computed, ref, watch } from 'vue';
+import type { BubbleListProps, ThoughtChainItemProps } from 'ant-design-x-vue';
+import {
+  Actions,
+  Attachments,
+  Bubble,
+  Conversations,
+  Prompts,
+  Sender,
+  Think,
+  ThoughtChain,
+  Welcome,
+  XProvider,
+  useXChat,
+  useXConversations,
+  type DefaultMessageInfo,
+  type XModelMessage,
+} from 'ant-design-x-vue';
+type FeedbackValue = 'like' | 'dislike' | 'default';
+import { Avatar, Button, Flex, Pagination, Space, message } from 'ant-design-vue';
+import { XMarkdown } from '@ant-design-x-vue/x-markdown';
+import '@ant-design-x-vue/x-markdown/themes/light.css';
+import '@ant-design-x-vue/x-markdown/themes/dark.css';
 import dayjs from 'dayjs';
 import { computed, defineComponent, provide, ref, watch } from 'vue';
 import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
@@ -83,7 +90,7 @@ const DEFAULT_CONVERSATIONS_ITEMS = [
 
 const HOT_TOPICS = {
   key: '1',
-  label: 'Hot Topics',
+  label: locale.hotTopics,
   children: [
     { key: '1-1', description: locale.whatComponentsAreInAntDesignX, icon: <span style={{ color: '#f93a4a', fontWeight: 700 }}>1</span> },
     { key: '1-2', description: locale.newAgiHybridInterface, icon: <span style={{ color: '#ff6565', fontWeight: 700 }}>2</span> },
@@ -95,56 +102,20 @@ const HOT_TOPICS = {
 
 const DESIGN_GUIDE = {
   key: '2',
-  label: 'Design Guide',
+  label: locale.designGuide,
   children: [
-    {
-      key: '2-1',
-      icon: <HeartOutlined />,
-      label: 'Intention',
-      description: 'AI understands user needs and provides solutions.',
-    },
-    {
-      key: '2-2',
-      icon: <SmileOutlined />,
-      label: 'Role',
-      description: "AI's public persona and image",
-    },
-    {
-      key: '2-3',
-      icon: <CommentOutlined />,
-      label: 'Chat',
-      description: 'How AI Can Express Itself in a Way Users Understand',
-    },
-    {
-      key: '2-4',
-      icon: <PaperClipOutlined />,
-      label: 'Interface',
-      description: 'AI balances "chat" & "do" behaviors.',
-    },
+    { key: '2-1', icon: <HeartOutlined />, label: locale.intention, description: locale.aiUnderstandsUserNeedsAndProvidesSolutions },
+    { key: '2-2', icon: <SmileOutlined />, label: locale.role, description: locale.aiPublicPersonAndImage },
+    { key: '2-3', icon: <CommentOutlined />, label: locale.chat, description: locale.howAICanExpressItselfWayUsersUnderstand },
+    { key: '2-4', icon: <PaperClipOutlined />, label: locale.interface, description: locale.aiBalances },
   ],
 };
 
-const SENDER_PROMPTS: PromptsProps['items'] = [
-  {
-    key: '1',
-    description: 'Upgrades',
-    icon: <ScheduleOutlined />,
-  },
-  {
-    key: '2',
-    description: 'Components',
-    icon: <AppstoreOutlined />,
-  },
-  {
-    key: '3',
-    description: 'RICH Guide',
-    icon: <FileSearchOutlined />,
-  },
-  {
-    key: '4',
-    description: 'Installation Introduction',
-    icon: <AppstoreAddOutlined />,
-  },
+const SENDER_PROMPTS = [
+  { key: '1', description: locale.upgrades, icon: <ScheduleOutlined /> },
+  { key: '2', description: locale.components, icon: <AppstoreOutlined /> },
+  { key: '3', description: locale.richGuide, icon: <FileSearchOutlined /> },
+  { key: '4', description: locale.installationIntroduction, icon: <AppstoreAddOutlined /> },
 ];
 
 const THOUGHT_CHAIN_CONFIG = {
@@ -282,164 +253,44 @@ const getRole = (className: string): BubbleListProps['role'] => ({
         />
       );
     },
-    logo: {
-      display: 'flex',
-      'align-items': 'center',
-      'justify-content': 'start',
-      padding: '0 24px',
-      'box-sizing': 'border-box',
-      gap: '8px',
-      margin: '24px 0',
-    },
-    logoTitle: {
-      'font-weight': 'bold',
-      color: `${token.value.colorText}`,
-      'font-size': '16px',
-    },
-    addBtn: {
-      background: '#1677ff0f',
-      border: '1px solid #1677ff34',
-      height: '40px',
-    },
-    conversations: {
-      flex: 1,
-      'overflow-y': 'auto',
-      'margin-top': '12px',
-      padding: 0,
-    },
-    siderFooter: {
-      'border-top': `1px solid ${token.value.colorBorderSecondary}`,
-      height: '40px',
-      display: 'flex',
-      'align-items': 'center',
-      'justify-content': 'space-between',
-    },
-    // chat list 样式
-    chat: {
-      height: '100%',
-      width: 'calc(100% - 280px)',
-      minWidth: 0,
-      'box-sizing': 'border-box',
-      display: 'flex',
-      'flex-direction': 'column',
-      'padding-block': `${token.value.paddingLG}px`,
-      gap: '16px',
-    },
-    chatList: {
-      flex: 1,
-      overflow: 'auto',
-    },
-    loadingMessage: {
-      'background-image': 'linear-gradient(90deg, #ff6b23 0%, #af3cb8 31%, #53b6ff 89%)',
-      'background-size': '100% 2px',
-      'background-repeat': 'no-repeat',
-      'background-position': 'bottom',
-    },
-    placeholder: {
-      'padding-top': '32px',
-      width: '100%',
-      boxSizing: 'border-box',
-      paddingInline: `${token.value.paddingLG}px`,
-    },
-    // sender 样式
-    sender: {
-      width: '100%',
-      'max-width': '700px',
-      margin: '0 auto',
-    },
-    speechButton: {
-      'font-size': '18px',
-      color: `${token.value.colorText} !important`,
-    },
-    senderPrompt: {
-      width: '100%',
-      'max-width': '700px',
-      margin: '0 auto',
-      color: `${token.value.colorText}`,
-    },
-  } as const
+  },
+  user: { placement: 'end' },
 });
 
-const { isDark } = useData();
-
-// ==================== State ====================
-const abortController = ref<AbortController | null>(null);
-
-const messageHistory = ref<Record<string, any>>({});
-
-const conversations = ref(DEFAULT_CONVERSATIONS_ITEMS);
-const curConversation = ref(DEFAULT_CONVERSATIONS_ITEMS[0].key);
+const {
+  conversations,
+  activeConversationKey,
+  setActiveConversationKey,
+  addConversation,
+  setConversations,
+} = useXConversations({
+  defaultConversations: DEFAULT_CONVERSATIONS_ITEMS,
+  defaultActiveConversationKey: DEFAULT_CONVERSATIONS_ITEMS[0].key,
+});
 
 const provider = createLiveGlmProvider(() => activeConversationKey.value, { thinkingDisabled: true });
 
 const attachmentsOpen = ref(false);
-const attachedFiles = ref<AttachmentsProps['items']>([]);
-
+const attachedFiles = ref<any[]>([]);
 const inputValue = ref('');
+const listRef = ref<{ scrollTo?: (opts: { top: string }) => void } | null>(null);
 
-/**
- * 🔔 Please replace the BASE_URL, PATH, MODEL, API_KEY with your own values.
- */
-// ==================== Runtime ====================
-const [agent] = useXAgent<BubbleDataType>({
-  baseURL: 'https://api.x.ant.design/api/llm_siliconflow_deepSeek-r1-distill-1wen-7b',
-  model: 'DeepSeek-R1-Distill-Qwen-7B',
-  dangerouslyApiKey: 'Bearer sk-xxxxxxxxxxxxxxxxxxxx',
-});
-
-const loading = ref(false);
-watch(() => agent.value.isRequesting(), () => {
-  loading.value = agent.value.isRequesting();
-});
-
-const { onRequest, messages, setMessages } = useLegacyXChat({
-  agent: agent.value,
-  requestFallback: (_, { error }) => {
-    if (error.name === 'AbortError') {
+const { onRequest, messages, isRequesting, abort, onReload, setMessage } = useXChat<ChatMessage>({
+  provider,
+  conversationKey: activeConversationKey,
+  defaultMessages: ({ conversationKey }) => historyMessageFactory(String(conversationKey ?? '')),
+  requestPlaceholder: () => ({ content: locale.noData, role: 'assistant' }),
+  requestFallback: (_: unknown, { error, errorInfo, messageInfo }: any) => {
+    if (error?.name === 'AbortError') {
       return {
-        content: 'Request is aborted',
+        content: messageInfo?.message?.content || locale.requestAborted,
         role: 'assistant',
       };
     }
     return {
-      content: 'Request failed, please try again!',
+      content: errorInfo?.error?.message || locale.requestFailed,
       role: 'assistant',
     };
-  },
-  transformMessage: (info) => {
-    const { originMessage, chunk } = info || {};
-    let currentContent = '';
-    let currentThink = '';
-    try {
-      if (chunk?.data && !chunk?.data.includes('DONE')) {
-        const message = JSON.parse(chunk?.data);
-        currentThink = message?.choices?.[0]?.delta?.reasoning_content || '';
-        currentContent = message?.choices?.[0]?.delta?.content || '';
-      }
-    } catch (error) {
-      console.error(error);
-    }
-
-    let content = '';
-
-    if (!originMessage?.content && currentThink) {
-      content = `<think>${currentThink}`;
-    } else if (
-      originMessage?.content?.includes('<think>') &&
-      !originMessage?.content.includes('</think>') &&
-      currentContent
-    ) {
-      content = `${originMessage?.content}</think>${currentContent}`;
-    } else {
-      content = `${originMessage?.content || ''}${currentThink}${currentContent}`;
-    }
-    return {
-      content: content,
-      role: 'assistant',
-    };
-  },
-  resolveAbortController: (controller) => {
-    abortController.value = controller;
   },
 });
 
@@ -724,108 +575,22 @@ defineRender(() => (
                 inputValue.value = '';
               }
             }}
+            onUpdate:value={(v: string) => { inputValue.value = v; }}
+            onCancel={() => abort()}
+            prefix={(
+              <Button
+                type="text"
+                icon={<PaperClipOutlined style={{ fontSize: 18 }} />}
+                onClick={() => { attachmentsOpen.value = !attachmentsOpen.value; }}
+              />
+            )}
+            loading={isRequesting.value}
+            allowSpeech
+            placeholder={locale.askOrInputUseSkills}
           />
         </Flex>
       </div>
     </div>
   </XProvider>
 ));
-const senderHeader = computed(() => (
-  <Sender.Header
-    title="Upload File"
-    open={attachmentsOpen.value}
-    onOpenChange={(open) => attachmentsOpen.value = open}
-    styles={{
-      content: {
-        padding: 0,
-      },
-    }}
-  >
-    <Attachments
-      beforeUpload={() => false}
-      items={attachedFiles.value}
-      onChange={(info) => attachedFiles.value = info.fileList}
-      placeholder={(type) =>
-        type === 'drop'
-          ? { title: 'Drop file here' }
-          : {
-            icon: <CloudUploadOutlined />,
-            title: 'Upload files',
-            description: 'Click or drag files to this area to upload',
-          }
-      }
-    />
-  </Sender.Header>
-));
-const chatSender = computed(() => (
-  <>
-    <Prompts
-      items={SENDER_PROMPTS}
-      wrap
-      onItemClick={(info) => {
-        onSubmit(info.data.description as string);
-      }}
-      styles={{
-        item: { padding: '6px 12px', maxWidth: '100%' },
-        list: { flexWrap: 'wrap' },
-      }}
-      style={styles.value.senderPrompt}
-    />
-    <Sender
-      value={inputValue.value}
-      header={senderHeader.value}
-      onSubmit={() => {
-        onSubmit(inputValue.value);
-        inputValue.value = '';
-      }}
-      onChange={value => inputValue.value = value}
-      onCancel={() => {
-        abortController.value?.abort();
-      }}
-      prefix={
-        <Button
-          type="text"
-          icon={<PaperClipOutlined style={{ fontSize: '18px' }} />}
-          onClick={() => attachmentsOpen.value = !attachmentsOpen.value}
-        />
-      }
-      loading={loading.value}
-      style={styles.value.sender}
-      allowSpeech
-      actions={(_, info) => {
-        const { SendButton, LoadingButton, SpeechButton } = info.components;
-        return (
-          <Flex gap={4}>
-            <SpeechButton style={styles.value.speechButton} />
-            {loading.value ? <LoadingButton type="default" /> : <SendButton type="primary" />}
-          </Flex>
-        );
-      }}
-      placeholder="Ask or input / use skills"
-    />
-  </>
-));
-
-watch(messages, () => {
-  // history mock
-  if (messages.value?.length) {
-    messageHistory.value = {
-      ...messageHistory.value,
-      [curConversation.value]: messages.value,
-    }
-  }
-});
-
-defineRender(() => {
-  return (
-    <div style={styles.value.layout}>
-      {chatSider.value}
-
-      <div style={styles.value.chat}>
-        {chatList.value}
-        {chatSender.value}
-      </div>
-    </div>
-  );
-});
 </script>
