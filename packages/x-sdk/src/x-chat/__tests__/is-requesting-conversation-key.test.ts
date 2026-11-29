@@ -85,4 +85,49 @@ describe('isRequesting with conversationKey', () => {
     await nextTick();
     expect(chat.isRequesting.value).toBe(false);
   });
+
+  it('updates when starting c2 while c1 is still streaming', async () => {
+    vi.useRealTimers();
+    const gates: Array<() => void> = [];
+    const provider = new DefaultChatProvider({
+      request: XRequest('http://localhost:8000/', {
+        manual: true,
+        fetch: async () => {
+          await new Promise<void>((r) => {
+            gates.push(r);
+          });
+          return new Response('{"content":"ok"}', {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      }),
+    });
+    const conversationKey = ref('c1');
+    const chat = useXChat({
+      provider,
+      conversationKey,
+    } as any);
+
+    // c1 streaming → local isRequesting already true
+    chat.onRequest({ messages: [{ role: 'user', content: 'c1' }] } as any);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    // Switch and read before starting c2 — computed caches false for c2
+    conversationKey.value = 'c2';
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+
+    // Start c2: local ref stays true (no Vue trigger); Map mutation must invalidate
+    chat.onRequest({ messages: [{ role: 'user', content: 'c2' }] } as any);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    for (const release of gates) {
+      release();
+    }
+    await sleep(50);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+  });
 });

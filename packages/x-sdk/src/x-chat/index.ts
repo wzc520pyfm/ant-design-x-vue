@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch, type ShallowRef } from 'vue';
+import { computed, reactive, ref, shallowRef, watch, type ShallowRef } from 'vue';
 import type { AnyObject } from '../_util/type';
 import type { ConversationData } from '../x-conversations';
 import type { AbstractXRequestClass } from '../x-request';
@@ -71,7 +71,9 @@ function toArray<T>(item: T | T[]): T[] {
   return Array.isArray(item) ? item : [item];
 }
 
-const IsRequestingMap = new Map<string | number, boolean>();
+// Reactive so Map mutations invalidate isRequesting even when the local ref
+// assignment is a no-op (e.g. start c2 while c1 is still streaming).
+const IsRequestingMap = reactive(new Map<string | number, boolean>());
 
 export default function useXChat<
   ChatMessage extends SimpleType = string,
@@ -434,9 +436,9 @@ export default function useXChat<
     });
   };
 
-  // Always track `isRequesting` so Map updates after set/delete invalidate this
-  // computed. React re-reads the Map on every setState render; a plain Map alone
-  // is not a Vue dependency, so Sender `loading={isRequesting}` would stick.
+  // Track local ref (no-key path) and reactive IsRequestingMap (keyed path).
+  // React re-reads its Map on every setState; Vue needs the Map itself reactive
+  // so a keyed start still invalidates when local is already true.
   const isRequestingComputed = computed(() => {
     const local = isRequesting.value;
     const k = conversationKeyRef.value;
