@@ -44,4 +44,45 @@ describe('isRequesting with conversationKey', () => {
     await nextTick();
     expect(chat.isRequesting.value).toBe(false);
   });
+
+  it('clears the started conversation key even after mid-flight switch', async () => {
+    vi.useRealTimers();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const provider = new DefaultChatProvider({
+      request: XRequest('http://localhost:8000/', {
+        manual: true,
+        fetch: async () => {
+          await gate;
+          return new Response('{"content":"ok"}', {
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      }),
+    });
+    const conversationKey = ref('c1');
+    const chat = useXChat({
+      provider,
+      conversationKey,
+    } as any);
+
+    expect(chat.isRequesting.value).toBe(false);
+    chat.onRequest({ messages: [{ role: 'user', content: 'hi' }] } as any);
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(true);
+
+    conversationKey.value = 'c2';
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+
+    release();
+    await sleep(50);
+    await nextTick();
+
+    conversationKey.value = 'c1';
+    await nextTick();
+    expect(chat.isRequesting.value).toBe(false);
+  });
 });

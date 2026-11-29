@@ -299,21 +299,25 @@ export default function useXChat<
       return msg;
     };
 
+    // Capture the key this request started under. Completion must delete that entry
+    // even if conversationKeyRef has switched mid-flight (shared IsRequestingMap).
+    const requestKey = conversationKeyRef.value;
+
     provider.injectRequest({
       onUpdate: (chunk: Output, headers: Headers) => {
         return updateMessage('updating', chunk, [], headers);
       },
       onSuccess: (chunks: Output[], headers: Headers) => {
         // Update Map before the ref so sync watchers of isRequesting see a consistent value.
-        if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
-          IsRequestingMap.delete(conversationKeyRef.value);
+        if (requestKey !== undefined && requestKey !== null) {
+          IsRequestingMap.delete(requestKey);
         }
         isRequesting.value = false;
         return updateMessage('success', undefined as unknown as Output, chunks, headers);
       },
       onError: async (error: Error, errorInfo?: any) => {
-        if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
-          IsRequestingMap.delete(conversationKeyRef.value);
+        if (requestKey !== undefined && requestKey !== null) {
+          IsRequestingMap.delete(requestKey);
         }
         isRequesting.value = false;
         if (requestFallback) {
@@ -360,8 +364,8 @@ export default function useXChat<
         }
       },
     });
-    if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
-      IsRequestingMap.set(conversationKeyRef.value, true);
+    if (requestKey !== undefined && requestKey !== null) {
+      IsRequestingMap.set(requestKey, true);
     }
     isRequesting.value = true;
     provider.request.run(provider.transformParams(requestParams, provider.request.options));
