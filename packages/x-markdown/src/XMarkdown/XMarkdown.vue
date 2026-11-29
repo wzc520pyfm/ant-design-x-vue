@@ -235,10 +235,9 @@ defineRender(() => {
 .x-markdown {
   line-height: 1.6;
 }
+/* React @ant-design/x-markdown: default `pre` has no fill — theme CSS paints
+ * `pre code` via --light-bg / --dark-bg. A hardcoded #f5f5f5 here breaks dark mode. */
 .x-markdown:not(.x-md-disable-all):not(.x-md-disable-pre) pre {
-  background-color: #f5f5f5;
-  padding: 16px;
-  border-radius: 4px;
   overflow-x: auto;
 }
 .x-markdown:not(.x-md-disable-all):not(.x-md-disable-code) code {
