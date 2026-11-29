@@ -304,17 +304,18 @@ export default function useXChat<
         return updateMessage('updating', chunk, [], headers);
       },
       onSuccess: (chunks: Output[], headers: Headers) => {
-        isRequesting.value = false;
+        // Update Map before the ref so sync watchers of isRequesting see a consistent value.
         if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
           IsRequestingMap.delete(conversationKeyRef.value);
         }
+        isRequesting.value = false;
         return updateMessage('success', undefined as unknown as Output, chunks, headers);
       },
       onError: async (error: Error, errorInfo?: any) => {
-        isRequesting.value = false;
         if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
           IsRequestingMap.delete(conversationKeyRef.value);
         }
+        isRequesting.value = false;
         if (requestFallback) {
           let fallbackMsg: ChatMessage;
           if (typeof requestFallback === 'function') {
@@ -359,10 +360,10 @@ export default function useXChat<
         }
       },
     });
-    isRequesting.value = true;
     if (conversationKeyRef.value !== undefined && conversationKeyRef.value !== null) {
       IsRequestingMap.set(conversationKeyRef.value, true);
     }
+    isRequesting.value = true;
     provider.request.run(provider.transformParams(requestParams, provider.request.options));
   };
 
