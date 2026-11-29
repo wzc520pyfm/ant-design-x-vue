@@ -429,9 +429,16 @@ export default function useXChat<
     });
   };
 
+  // Always track `isRequesting` so Map updates after set/delete invalidate this
+  // computed. React re-reads the Map on every setState render; a plain Map alone
+  // is not a Vue dependency, so Sender `loading={isRequesting}` would stick.
   const isRequestingComputed = computed(() => {
+    const local = isRequesting.value;
     const k = conversationKeyRef.value;
-    return k !== undefined && k !== null ? IsRequestingMap.get(k) || false : isRequesting.value;
+    if (k !== undefined && k !== null) {
+      return IsRequestingMap.get(k) || false;
+    }
+    return local;
   });
 
   return {
