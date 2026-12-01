@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PLAYGROUND_MODEL_CONFIG,
   PLAYGROUND_MODEL_STORAGE_KEY,
@@ -14,7 +14,10 @@ import {
   sanitizeConfig,
   savePlaygroundModelConfig,
 } from '../../examples-v2/_shared/playground-model-config';
-import { createGlmProviderFactory } from '../../examples-v2/_shared/playground-glm-provider';
+import {
+  createGlmProviderFactory,
+  createLiveGlmProvider,
+} from '../../examples-v2/_shared/playground-glm-provider';
 import { resolvePlaygroundModelSettingsLocale } from '../../examples-v2/_shared/playground-locale';
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -183,6 +186,50 @@ describe('playground-model-config', () => {
     expect(second.request.options.headers).toMatchObject({
       Authorization: 'Bearer sk-test',
     });
+  });
+
+  it('live abort cancels the in-flight provider after config change', async () => {
+    let abortListener: (() => void) | undefined;
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          if (!signal) return;
+          const onAbort = () => {
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          };
+          abortListener = onAbort;
+          signal.addEventListener('abort', onAbort, { once: true });
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const live = createLiveGlmProvider(() => 'conv-live', { thinkingDisabled: true });
+    live.request.run({
+      messages: [{ role: 'user', content: 'hi' }],
+    } as never);
+
+    // Allow XRequest to mark itself requesting / attach the abort signal.
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+    expect(live.request.isRequesting).toBe(true);
+
+    applyPlaygroundModelConfig({
+      baseURL: 'https://example.com/v1/chat/completions',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-test',
+    });
+
+    // Without active-provider tracking, abort would hit the new empty provider.
+    expect(live.request.isRequesting).toBe(true);
+    live.request.abort();
+    expect(abortListener).toBeTypeOf('function');
+    await vi.waitFor(() => {
+      expect(live.request.isRequesting).toBe(false);
+    });
+
+    vi.unstubAllGlobals();
   });
 
   it('picks English model-settings copy on /en paths', () => {

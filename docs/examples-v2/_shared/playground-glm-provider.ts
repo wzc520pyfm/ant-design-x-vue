@@ -86,6 +86,8 @@ export function createLiveGlmProvider(
   };
 
   const seed = factory('__playground_glm_seed__');
+  /** Provider that last called `run()` — keep aborting it after config swaps. */
+  let activeProvider: DeepSeekChatProvider | null = null;
 
   const requestFacade = {
     get manual() {
@@ -98,16 +100,21 @@ export function createLiveGlmProvider(
       return (current().request as any).baseURL;
     },
     get isRequesting() {
+      if (activeProvider?.request.isRequesting) {
+        return true;
+      }
       return current().request.isRequesting;
     },
     get asyncHandler() {
       return (current().request as any).asyncHandler;
     },
     abort(...args: any[]) {
-      return (current().request.abort as any)(...args);
+      const target = activeProvider ?? current();
+      return (target.request.abort as any)(...args);
     },
     run(...args: any[]) {
-      return (current().request.run as any)(...args);
+      activeProvider = current();
+      return (activeProvider.request.run as any)(...args);
     },
   };
 

@@ -85,22 +85,49 @@ export const PlaygroundModelSettings = defineComponent({
     return () => (
       <Popover
         trigger="click"
-        placement="bottomLeft"
+        placement="topLeft"
         open={open.value}
         onOpenChange={(next: boolean) => {
           open.value = next;
         }}
-        overlayInnerStyle={{ width: 360, padding: 12 }}
+        overlayClassName="ax-playground-model-settings"
         content={
-          <div>
+          <div class="ax-playground-model-settings-body">
+            <style>
+              {`.ax-playground-model-settings .ant-popover-inner {
+  width: 260px !important;
+  max-width: 260px !important;
+  padding: 10px !important;
+  box-sizing: border-box;
+}
+.ax-playground-model-settings-body {
+  width: 100%;
+  max-width: 240px;
+}
+.ax-playground-model-settings-body .ax-playground-model-settings-tip {
+  margin-bottom: 8px !important;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.ax-playground-model-settings-body .ant-form-item {
+  margin-bottom: 6px;
+}
+.ax-playground-model-settings-body .ant-form-item:last-child {
+  margin-bottom: 8px;
+}
+.ax-playground-model-settings-body .ant-input,
+.ax-playground-model-settings-body .ant-input-affix-wrapper {
+  max-width: 100%;
+}`}
+            </style>
             <Typography.Paragraph
               type="secondary"
-              style={{ marginBottom: 12, fontSize: 12 }}
+              class="ax-playground-model-settings-tip"
             >
               {locale.value.modelSettingsTip}
             </Typography.Paragraph>
-            <Form layout="vertical" size="small">
-              <Form.Item label={locale.value.modelBaseURL} style={{ marginBottom: 8 }}>
+            <Form layout="vertical" size="small" requiredMark={false}>
+              <Form.Item label={locale.value.modelBaseURL}>
                 <Input
                   value={draft.value.baseURL}
                   onUpdate:value={(v: string) => {
@@ -109,7 +136,7 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="https://api.openai.com/v1/chat/completions"
                 />
               </Form.Item>
-              <Form.Item label={locale.value.modelName} style={{ marginBottom: 8 }}>
+              <Form.Item label={locale.value.modelName}>
                 <Input
                   value={draft.value.model}
                   onUpdate:value={(v: string) => {
@@ -118,7 +145,7 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="gpt-4o-mini"
                 />
               </Form.Item>
-              <Form.Item label={locale.value.modelApiKey} style={{ marginBottom: 12 }}>
+              <Form.Item label={locale.value.modelApiKey}>
                 <Input.Password
                   value={draft.value.apiKey}
                   onUpdate:value={(v: string) => {
@@ -129,7 +156,7 @@ export const PlaygroundModelSettings = defineComponent({
                 />
               </Form.Item>
             </Form>
-            <Space>
+            <Space size={8}>
               <Button type="primary" size="small" onClick={onSave}>
                 {locale.value.modelSave}
               </Button>

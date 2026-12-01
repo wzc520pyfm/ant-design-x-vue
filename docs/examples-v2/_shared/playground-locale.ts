@@ -78,12 +78,11 @@ export const playgroundZh = {
   AbortThinking: '思考已中止',
   ErrThinking: '思考出错',
   modelSettings: '模型设置',
-  modelSettingsTip:
-    '配置保存在本机 localStorage。默认使用 Ant Design X 公开 glm 演示接口；填写自定义地址与 Key 后走 OpenAI 兼容协议。',
+  modelSettingsTip: '存本机 localStorage。默认公开 glm；填地址与 Key 后走 OpenAI 兼容协议。',
   modelBaseURL: '接口地址',
   modelName: '模型',
   modelApiKey: 'API Key',
-  modelApiKeyPlaceholder: '可选；公开演示接口无需填写',
+  modelApiKeyPlaceholder: '可选；演示接口可不填',
   modelSave: '保存',
   modelReset: '恢复默认',
   modelSaved: '模型配置已保存，下次发送生效',
@@ -129,13 +128,13 @@ export type PlaygroundLocale = typeof playgroundZh;
 export const playgroundModelSettingsEn = {
   modelSettings: 'Model settings',
   modelSettingsTip:
-    'Saved in this browser’s localStorage. Defaults to the public Ant Design X glm demo; custom URL + key use an OpenAI-compatible Chat Completions endpoint.',
+    'Stored in localStorage. Default: public glm. Custom URL + key → OpenAI-compatible API.',
   modelBaseURL: 'Endpoint URL',
   modelName: 'Model',
   modelApiKey: 'API Key',
-  modelApiKeyPlaceholder: 'Optional; not needed for the public demo',
+  modelApiKeyPlaceholder: 'Optional for the public demo',
   modelSave: 'Save',
-  modelReset: 'Reset to default',
+  modelReset: 'Reset',
   modelSaved: 'Model settings saved; applies on the next send',
   modelResetDone: 'Restored the public demo endpoint',
   modelSavedMemoryOnly:
