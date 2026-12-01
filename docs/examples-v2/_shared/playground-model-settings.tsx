@@ -18,8 +18,10 @@ import {
 export const PlaygroundModelSettings = defineComponent({
   name: 'PlaygroundModelSettings',
   props: {
-    /** denser header button style (copilot chat header). */
+    /** Icon-only trigger (no「演示接口」tag). */
     compact: { type: Boolean, default: false },
+    /** Override trigger button style (e.g. copilot header `fontSize: 18`). */
+    buttonStyle: { type: Object, default: undefined },
   },
   setup(props) {
     const open = ref(false);
@@ -169,12 +171,14 @@ export const PlaygroundModelSettings = defineComponent({
       >
         <Button
           type="text"
-          size={props.compact ? 'small' : 'middle'}
+          size={props.buttonStyle ? 'middle' : props.compact ? 'small' : 'middle'}
           icon={<SettingOutlined />}
           style={
-            props.compact
-              ? { width: 32, height: 32, padding: 0 }
-              : { paddingInline: 4 }
+            props.buttonStyle
+              ? props.buttonStyle
+              : props.compact
+                ? { width: 32, height: 32, padding: 0 }
+                : { paddingInline: 4 }
           }
           title={locale.value.modelSettings}
         >
