@@ -1,6 +1,6 @@
 import { SettingOutlined } from '@ant-design/icons-vue';
 import { Button, Form, Input, Popover, Space, Tag, Typography, message } from 'ant-design-vue';
-import { computed, defineComponent, ref, watch } from 'vue';
+import { computed, defineComponent, ref, useId, watch } from 'vue';
 import { resolvePlaygroundModelSettingsLocale } from './playground-locale';
 import {
   PlaygroundModelConfigError,
@@ -27,6 +27,12 @@ export const PlaygroundModelSettings = defineComponent({
     const open = ref(false);
     const draft = ref<PlaygroundModelConfig>({ ...playgroundModelConfig.value });
     const locale = computed(() => resolvePlaygroundModelSettingsLocale());
+    const fieldIdPrefix = useId();
+    const fieldIds = {
+      baseURL: `${fieldIdPrefix}-base-url`,
+      model: `${fieldIdPrefix}-model`,
+      apiKey: `${fieldIdPrefix}-api-key`,
+    };
 
     watch(open, (visible) => {
       if (visible) {
@@ -129,8 +135,9 @@ export const PlaygroundModelSettings = defineComponent({
               {locale.value.modelSettingsTip}
             </Typography.Paragraph>
             <Form layout="vertical" size="small" requiredMark={false}>
-              <Form.Item label={locale.value.modelBaseURL}>
+              <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
                 <Input
+                  id={fieldIds.baseURL}
                   value={draft.value.baseURL}
                   onUpdate:value={(v: string) => {
                     draft.value = { ...draft.value, baseURL: v };
@@ -138,8 +145,9 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="https://api.openai.com/v1/chat/completions"
                 />
               </Form.Item>
-              <Form.Item label={locale.value.modelName}>
+              <Form.Item label={locale.value.modelName} htmlFor={fieldIds.model}>
                 <Input
+                  id={fieldIds.model}
                   value={draft.value.model}
                   onUpdate:value={(v: string) => {
                     draft.value = { ...draft.value, model: v };
@@ -147,8 +155,9 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="gpt-4o-mini"
                 />
               </Form.Item>
-              <Form.Item label={locale.value.modelApiKey}>
+              <Form.Item label={locale.value.modelApiKey} htmlFor={fieldIds.apiKey}>
                 <Input.Password
+                  id={fieldIds.apiKey}
                   value={draft.value.apiKey}
                   onUpdate:value={(v: string) => {
                     draft.value = { ...draft.value, apiKey: v };
