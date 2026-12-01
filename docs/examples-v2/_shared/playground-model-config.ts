@@ -17,6 +17,22 @@ export type PlaygroundModelConfig = {
   apiKey: string;
 };
 
+export type PlaygroundModelConfigErrorCode =
+  | 'blank_base_url_with_key'
+  | 'insecure_base_url_with_key'
+  | 'invalid_base_url'
+  | 'storage_failed';
+
+export class PlaygroundModelConfigError extends Error {
+  code: PlaygroundModelConfigErrorCode;
+
+  constructor(code: PlaygroundModelConfigErrorCode, message: string) {
+    super(message);
+    this.name = 'PlaygroundModelConfigError';
+    this.code = code;
+  }
+}
+
 export const PLAYGROUND_MODEL_STORAGE_KEY =
   'ant-design-x-vue:playground-model-config';
 
@@ -26,21 +42,71 @@ export const DEFAULT_PLAYGROUND_MODEL_CONFIG: PlaygroundModelConfig = {
   apiKey: '',
 };
 
-function sanitizeConfig(
+function isLocalhostHttpUrl(url: URL): boolean {
+  return (
+    url.protocol === 'http:' &&
+    (url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname === '[::1]')
+  );
+}
+
+/**
+ * Normalize raw form/storage values. Rejects blank URL + key (would otherwise
+ * fall back to the public GLM host while still sending Authorization).
+ */
+export function sanitizeConfig(
   raw: Partial<PlaygroundModelConfig> | null | undefined,
 ): PlaygroundModelConfig {
-  const baseURL =
-    typeof raw?.baseURL === 'string' && raw.baseURL.trim()
-      ? raw.baseURL.trim()
-      : DEFAULT_PLAYGROUND_MODEL_CONFIG.baseURL;
+  const rawBaseURL = typeof raw?.baseURL === 'string' ? raw.baseURL.trim() : '';
+  const apiKey = typeof raw?.apiKey === 'string' ? raw.apiKey.trim() : '';
   const model =
     typeof raw?.model === 'string' && raw.model.trim()
       ? raw.model.trim()
       : DEFAULT_PLAYGROUND_MODEL_CONFIG.model;
-  const apiKey = typeof raw?.apiKey === 'string' ? raw.apiKey.trim() : '';
-  return { baseURL, model, apiKey };
+
+  if (!rawBaseURL) {
+    if (apiKey) {
+      throw new PlaygroundModelConfigError(
+        'blank_base_url_with_key',
+        'baseURL is required when an API key is set',
+      );
+    }
+    return {
+      baseURL: DEFAULT_PLAYGROUND_MODEL_CONFIG.baseURL,
+      model,
+      apiKey: '',
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawBaseURL);
+  } catch {
+    throw new PlaygroundModelConfigError(
+      'invalid_base_url',
+      'baseURL must be a valid absolute URL',
+    );
+  }
+
+  if (
+    apiKey &&
+    parsed.protocol === 'http:' &&
+    !isLocalhostHttpUrl(parsed)
+  ) {
+    throw new PlaygroundModelConfigError(
+      'insecure_base_url_with_key',
+      'API keys require https:// (or http://localhost)',
+    );
+  }
+
+  return { baseURL: rawBaseURL, model, apiKey };
 }
 
+/**
+ * Load from storage without throwing validation errors — corrupt / unsafe
+ * persisted values fall back to the public demo defaults.
+ */
 export function loadPlaygroundModelConfig(
   storage: Pick<Storage, 'getItem'> | null = typeof localStorage !== 'undefined'
     ? localStorage
@@ -60,14 +126,19 @@ export function loadPlaygroundModelConfig(
   }
 }
 
+export type SavePlaygroundModelConfigResult = {
+  config: PlaygroundModelConfig;
+  persisted: boolean;
+};
+
 export function savePlaygroundModelConfig(
   config: PlaygroundModelConfig,
   storage: Pick<Storage, 'setItem' | 'removeItem'> | null =
     typeof localStorage !== 'undefined' ? localStorage : null,
-): PlaygroundModelConfig {
+): SavePlaygroundModelConfigResult {
   const next = sanitizeConfig(config);
   if (!storage) {
-    return next;
+    return { config: next, persisted: false };
   }
   const isDefault =
     next.baseURL === DEFAULT_PLAYGROUND_MODEL_CONFIG.baseURL &&
@@ -79,10 +150,13 @@ export function savePlaygroundModelConfig(
     } else {
       storage.setItem(PLAYGROUND_MODEL_STORAGE_KEY, JSON.stringify(next));
     }
+    return { config: next, persisted: true };
   } catch {
-    // Quota / private mode — keep in-memory config only.
+    throw new PlaygroundModelConfigError(
+      'storage_failed',
+      'Failed to persist playground model config',
+    );
   }
-  return next;
 }
 
 export function playgroundAuthHeaders(
@@ -110,14 +184,14 @@ export const playgroundModelConfigVersion = ref(0);
 
 export function applyPlaygroundModelConfig(
   config: PlaygroundModelConfig,
-): PlaygroundModelConfig {
-  const next = savePlaygroundModelConfig(config);
-  playgroundModelConfig.value = next;
+): SavePlaygroundModelConfigResult {
+  const result = savePlaygroundModelConfig(config);
+  playgroundModelConfig.value = result.config;
   playgroundModelConfigVersion.value += 1;
-  return next;
+  return result;
 }
 
-export function resetPlaygroundModelConfig(): PlaygroundModelConfig {
+export function resetPlaygroundModelConfig(): SavePlaygroundModelConfigResult {
   return applyPlaygroundModelConfig({ ...DEFAULT_PLAYGROUND_MODEL_CONFIG });
 }
 

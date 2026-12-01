@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_PLAYGROUND_MODEL_CONFIG,
   PLAYGROUND_MODEL_STORAGE_KEY,
+  PlaygroundModelConfigError,
   applyPlaygroundModelConfig,
   isCustomPlaygroundModelConfig,
   loadPlaygroundModelConfig,
@@ -10,9 +11,11 @@ import {
   playgroundModelConfig,
   playgroundModelConfigVersion,
   resetPlaygroundModelConfig,
+  sanitizeConfig,
   savePlaygroundModelConfig,
 } from '../../examples-v2/_shared/playground-model-config';
 import { createGlmProviderFactory } from '../../examples-v2/_shared/playground-glm-provider';
+import { resolvePlaygroundModelSettingsLocale } from '../../examples-v2/_shared/playground-locale';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
@@ -38,9 +41,62 @@ describe('playground-model-config', () => {
     expect(loadPlaygroundModelConfig(storage)).toEqual(DEFAULT_PLAYGROUND_MODEL_CONFIG);
   });
 
+  it('loads defaults for malformed JSON and blank fields', () => {
+    const storage = memoryStorage({
+      [PLAYGROUND_MODEL_STORAGE_KEY]: '{bad',
+    });
+    expect(loadPlaygroundModelConfig(storage)).toEqual(DEFAULT_PLAYGROUND_MODEL_CONFIG);
+
+    expect(
+      sanitizeConfig({
+        baseURL: '   ',
+        model: 123 as unknown as string,
+        apiKey: null as unknown as string,
+      }),
+    ).toEqual(DEFAULT_PLAYGROUND_MODEL_CONFIG);
+  });
+
+  it('rejects blank baseURL with an API key', () => {
+    expect(() =>
+      sanitizeConfig({
+        baseURL: ' ',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-test',
+      }),
+    ).toThrow(PlaygroundModelConfigError);
+    try {
+      sanitizeConfig({ baseURL: '', model: 'm', apiKey: 'sk' });
+    } catch (error) {
+      expect((error as PlaygroundModelConfigError).code).toBe(
+        'blank_base_url_with_key',
+      );
+    }
+  });
+
+  it('rejects non-localhost http URL with an API key', () => {
+    expect(() =>
+      sanitizeConfig({
+        baseURL: 'http://example.com/v1/chat/completions',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-test',
+      }),
+    ).toThrowError(/https/);
+
+    expect(
+      sanitizeConfig({
+        baseURL: 'http://localhost:11434/v1/chat/completions',
+        model: 'llama',
+        apiKey: 'sk-local',
+      }),
+    ).toMatchObject({
+      baseURL: 'http://localhost:11434/v1/chat/completions',
+      apiKey: 'sk-local',
+    });
+  });
+
   it('persists custom config and strips defaults from storage', () => {
     const storage = memoryStorage();
-    savePlaygroundModelConfig(
+    const saved = savePlaygroundModelConfig(
       {
         baseURL: 'https://example.com/v1/chat/completions',
         model: 'gpt-4o-mini',
@@ -48,6 +104,7 @@ describe('playground-model-config', () => {
       },
       storage,
     );
+    expect(saved.persisted).toBe(true);
     expect(JSON.parse(storage.getItem(PLAYGROUND_MODEL_STORAGE_KEY)!)).toMatchObject({
       baseURL: 'https://example.com/v1/chat/completions',
       model: 'gpt-4o-mini',
@@ -56,6 +113,27 @@ describe('playground-model-config', () => {
 
     savePlaygroundModelConfig({ ...DEFAULT_PLAYGROUND_MODEL_CONFIG }, storage);
     expect(storage.getItem(PLAYGROUND_MODEL_STORAGE_KEY)).toBeNull();
+  });
+
+  it('propagates storage failures', () => {
+    const storage = {
+      setItem: () => {
+        throw new Error('quota');
+      },
+      removeItem: () => {
+        throw new Error('quota');
+      },
+    };
+    expect(() =>
+      savePlaygroundModelConfig(
+        {
+          baseURL: 'https://example.com/v1/chat/completions',
+          model: 'gpt-4o-mini',
+          apiKey: 'sk-test',
+        },
+        storage,
+      ),
+    ).toThrow(PlaygroundModelConfigError);
   });
 
   it('builds bearer auth headers and cache keys', () => {
@@ -104,6 +182,17 @@ describe('playground-model-config', () => {
     });
     expect(second.request.options.headers).toMatchObject({
       Authorization: 'Bearer sk-test',
+    });
+  });
+
+  it('picks English model-settings copy on /en paths', () => {
+    expect(resolvePlaygroundModelSettingsLocale('/en/playground/ultramodern')).toMatchObject({
+      modelSettings: 'Model settings',
+      modelSave: 'Save',
+    });
+    expect(resolvePlaygroundModelSettingsLocale('/playground/ultramodern')).toMatchObject({
+      modelSettings: '模型设置',
+      modelSave: '保存',
     });
   });
 });

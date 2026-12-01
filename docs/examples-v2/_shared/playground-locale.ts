@@ -88,8 +88,12 @@ export const playgroundZh = {
   modelReset: '恢复默认',
   modelSaved: '模型配置已保存，下次发送生效',
   modelResetDone: '已恢复公开演示接口',
+  modelSavedMemoryOnly: '已应用，但未能写入 localStorage（刷新后可能丢失）',
   modelUsingCustom: '自定义模型',
   modelUsingDefault: '演示接口',
+  modelBlankUrlWithKey: '填写 API Key 时必须提供接口地址',
+  modelInsecureUrlWithKey: '带 API Key 时请使用 https://（本机 http://localhost 除外）',
+  modelInvalidUrl: '接口地址必须是合法的绝对 URL',
   historyMessages: {
     newSession: {
       user: '新会话',
@@ -119,3 +123,55 @@ export const playgroundZh = {
 } as const;
 
 export type PlaygroundLocale = typeof playgroundZh;
+
+/** English overrides for model-settings UI (playground demos themselves stay zh for React parity). */
+export const playgroundModelSettingsEn = {
+  modelSettings: 'Model settings',
+  modelSettingsTip:
+    'Saved in this browser’s localStorage. Defaults to the public Ant Design X glm demo; custom URL + key use an OpenAI-compatible Chat Completions endpoint.',
+  modelBaseURL: 'Endpoint URL',
+  modelName: 'Model',
+  modelApiKey: 'API Key',
+  modelApiKeyPlaceholder: 'Optional; not needed for the public demo',
+  modelSave: 'Save',
+  modelReset: 'Reset to default',
+  modelSaved: 'Model settings saved; applies on the next send',
+  modelResetDone: 'Restored the public demo endpoint',
+  modelSavedMemoryOnly:
+    'Applied in memory, but localStorage write failed (may be lost on reload)',
+  modelUsingCustom: 'Custom model',
+  modelUsingDefault: 'Demo API',
+  modelBlankUrlWithKey: 'Endpoint URL is required when an API key is set',
+  modelInsecureUrlWithKey:
+    'With an API key, use https:// (http://localhost is allowed)',
+  modelInvalidUrl: 'Endpoint URL must be a valid absolute URL',
+} as const;
+
+export type PlaygroundModelSettingsLocale = typeof playgroundModelSettingsEn;
+
+export function resolvePlaygroundModelSettingsLocale(
+  pathname =
+    typeof window !== 'undefined' ? window.location.pathname : '',
+): PlaygroundModelSettingsLocale {
+  if (pathname.includes('/en/') || pathname.startsWith('/en')) {
+    return playgroundModelSettingsEn;
+  }
+  return {
+    modelSettings: playgroundZh.modelSettings,
+    modelSettingsTip: playgroundZh.modelSettingsTip,
+    modelBaseURL: playgroundZh.modelBaseURL,
+    modelName: playgroundZh.modelName,
+    modelApiKey: playgroundZh.modelApiKey,
+    modelApiKeyPlaceholder: playgroundZh.modelApiKeyPlaceholder,
+    modelSave: playgroundZh.modelSave,
+    modelReset: playgroundZh.modelReset,
+    modelSaved: playgroundZh.modelSaved,
+    modelResetDone: playgroundZh.modelResetDone,
+    modelSavedMemoryOnly: playgroundZh.modelSavedMemoryOnly,
+    modelUsingCustom: playgroundZh.modelUsingCustom,
+    modelUsingDefault: playgroundZh.modelUsingDefault,
+    modelBlankUrlWithKey: playgroundZh.modelBlankUrlWithKey,
+    modelInsecureUrlWithKey: playgroundZh.modelInsecureUrlWithKey,
+    modelInvalidUrl: playgroundZh.modelInvalidUrl,
+  };
+}

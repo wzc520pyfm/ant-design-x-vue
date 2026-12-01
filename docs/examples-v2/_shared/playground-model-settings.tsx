@@ -1,8 +1,9 @@
 import { SettingOutlined } from '@ant-design/icons-vue';
 import { Button, Form, Input, Popover, Space, Tag, Typography, message } from 'ant-design-vue';
 import { computed, defineComponent, ref, watch } from 'vue';
-import { playgroundZh as locale } from './playground-locale';
+import { resolvePlaygroundModelSettingsLocale } from './playground-locale';
 import {
+  PlaygroundModelConfigError,
   applyPlaygroundModelConfig,
   isCustomPlaygroundModelConfig,
   playgroundModelConfig,
@@ -23,6 +24,7 @@ export const PlaygroundModelSettings = defineComponent({
   setup(props) {
     const open = ref(false);
     const draft = ref<PlaygroundModelConfig>({ ...playgroundModelConfig.value });
+    const locale = computed(() => resolvePlaygroundModelSettingsLocale());
 
     watch(open, (visible) => {
       if (visible) {
@@ -32,16 +34,51 @@ export const PlaygroundModelSettings = defineComponent({
 
     const custom = computed(() => isCustomPlaygroundModelConfig(playgroundModelConfig.value));
 
+    function errorMessage(error: unknown): string {
+      if (error instanceof PlaygroundModelConfigError) {
+        switch (error.code) {
+          case 'blank_base_url_with_key':
+            return locale.value.modelBlankUrlWithKey;
+          case 'insecure_base_url_with_key':
+            return locale.value.modelInsecureUrlWithKey;
+          case 'invalid_base_url':
+            return locale.value.modelInvalidUrl;
+          case 'storage_failed':
+            return locale.value.modelSavedMemoryOnly;
+          default:
+            return error.message;
+        }
+      }
+      return error instanceof Error ? error.message : String(error);
+    }
+
     function onSave() {
-      applyPlaygroundModelConfig(draft.value);
-      open.value = false;
-      message.success(locale.modelSaved);
+      try {
+        const result = applyPlaygroundModelConfig(draft.value);
+        open.value = false;
+        if (result.persisted) {
+          message.success(locale.value.modelSaved);
+        } else {
+          message.warning(locale.value.modelSavedMemoryOnly);
+        }
+      } catch (error) {
+        message.error(errorMessage(error));
+      }
     }
 
     function onReset() {
-      draft.value = { ...resetPlaygroundModelConfig() };
-      open.value = false;
-      message.success(locale.modelResetDone);
+      try {
+        const result = resetPlaygroundModelConfig();
+        draft.value = { ...result.config };
+        open.value = false;
+        if (result.persisted) {
+          message.success(locale.value.modelResetDone);
+        } else {
+          message.warning(locale.value.modelSavedMemoryOnly);
+        }
+      } catch (error) {
+        message.error(errorMessage(error));
+      }
     }
 
     return () => (
@@ -59,10 +96,10 @@ export const PlaygroundModelSettings = defineComponent({
               type="secondary"
               style={{ marginBottom: 12, fontSize: 12 }}
             >
-              {locale.modelSettingsTip}
+              {locale.value.modelSettingsTip}
             </Typography.Paragraph>
             <Form layout="vertical" size="small">
-              <Form.Item label={locale.modelBaseURL} style={{ marginBottom: 8 }}>
+              <Form.Item label={locale.value.modelBaseURL} style={{ marginBottom: 8 }}>
                 <Input
                   value={draft.value.baseURL}
                   onUpdate:value={(v: string) => {
@@ -71,7 +108,7 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="https://api.openai.com/v1/chat/completions"
                 />
               </Form.Item>
-              <Form.Item label={locale.modelName} style={{ marginBottom: 8 }}>
+              <Form.Item label={locale.value.modelName} style={{ marginBottom: 8 }}>
                 <Input
                   value={draft.value.model}
                   onUpdate:value={(v: string) => {
@@ -80,23 +117,23 @@ export const PlaygroundModelSettings = defineComponent({
                   placeholder="gpt-4o-mini"
                 />
               </Form.Item>
-              <Form.Item label={locale.modelApiKey} style={{ marginBottom: 12 }}>
+              <Form.Item label={locale.value.modelApiKey} style={{ marginBottom: 12 }}>
                 <Input.Password
                   value={draft.value.apiKey}
                   onUpdate:value={(v: string) => {
                     draft.value = { ...draft.value, apiKey: v };
                   }}
-                  placeholder={locale.modelApiKeyPlaceholder}
+                  placeholder={locale.value.modelApiKeyPlaceholder}
                   autocomplete="off"
                 />
               </Form.Item>
             </Form>
             <Space>
               <Button type="primary" size="small" onClick={onSave}>
-                {locale.modelSave}
+                {locale.value.modelSave}
               </Button>
               <Button size="small" onClick={onReset}>
-                {locale.modelReset}
+                {locale.value.modelReset}
               </Button>
             </Space>
           </div>
@@ -108,17 +145,19 @@ export const PlaygroundModelSettings = defineComponent({
           icon={<SettingOutlined />}
           style={
             props.compact
-              ? { width: 32, height: 32, display: 0 }
+              ? { width: 32, height: 32, padding: 0 }
               : { paddingInline: 4 }
           }
-          title={locale.modelSettings}
+          title={locale.value.modelSettings}
         >
           {!props.compact ? (
             <Tag
               color={custom.value ? 'processing' : 'default'}
               style={{ marginInlineStart: 4, marginInlineEnd: 0 }}
             >
-              {custom.value ? locale.modelUsingCustom : locale.modelUsingDefault}
+              {custom.value
+                ? locale.value.modelUsingCustom
+                : locale.value.modelUsingDefault}
             </Tag>
           ) : null}
         </Button>
