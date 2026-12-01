@@ -44,7 +44,8 @@ export const PlaygroundModelSettings = defineComponent({
           case 'invalid_base_url':
             return locale.value.modelInvalidUrl;
           case 'storage_failed':
-            return locale.value.modelSavedMemoryOnly;
+            // applyPlaygroundModelConfig throws before mutating active config.
+            return locale.value.modelSaveFailed;
           default:
             return error.message;
         }

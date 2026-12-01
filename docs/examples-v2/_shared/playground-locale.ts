@@ -89,6 +89,7 @@ export const playgroundZh = {
   modelSaved: '模型配置已保存，下次发送生效',
   modelResetDone: '已恢复公开演示接口',
   modelSavedMemoryOnly: '已应用，但未能写入 localStorage（刷新后可能丢失）',
+  modelSaveFailed: '未能保存配置（localStorage 不可用），当前设置未更改',
   modelUsingCustom: '自定义模型',
   modelUsingDefault: '演示接口',
   modelBlankUrlWithKey: '填写 API Key 时必须提供接口地址',
@@ -139,6 +140,8 @@ export const playgroundModelSettingsEn = {
   modelResetDone: 'Restored the public demo endpoint',
   modelSavedMemoryOnly:
     'Applied in memory, but localStorage write failed (may be lost on reload)',
+  modelSaveFailed:
+    'Could not save settings (localStorage unavailable); active config was not changed',
   modelUsingCustom: 'Custom model',
   modelUsingDefault: 'Demo API',
   modelBlankUrlWithKey: 'Endpoint URL is required when an API key is set',
@@ -147,7 +150,9 @@ export const playgroundModelSettingsEn = {
   modelInvalidUrl: 'Endpoint URL must be a valid absolute URL',
 } as const;
 
-export type PlaygroundModelSettingsLocale = typeof playgroundModelSettingsEn;
+export type PlaygroundModelSettingsLocale = {
+  [K in keyof typeof playgroundModelSettingsEn]: string;
+};
 
 export function resolvePlaygroundModelSettingsLocale(
   pathname =
@@ -168,6 +173,7 @@ export function resolvePlaygroundModelSettingsLocale(
     modelSaved: playgroundZh.modelSaved,
     modelResetDone: playgroundZh.modelResetDone,
     modelSavedMemoryOnly: playgroundZh.modelSavedMemoryOnly,
+    modelSaveFailed: playgroundZh.modelSaveFailed,
     modelUsingCustom: playgroundZh.modelUsingCustom,
     modelUsingDefault: playgroundZh.modelUsingDefault,
     modelBlankUrlWithKey: playgroundZh.modelBlankUrlWithKey,
