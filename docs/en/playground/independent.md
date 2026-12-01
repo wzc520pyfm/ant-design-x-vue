@@ -9,7 +9,7 @@ import AxPlaygroundIndependentSetup from '../../examples-setup/playground/indepe
 
 # Independent
 
-Matches React 2.10 independent: conversations, Welcome, prompts, ThoughtChain, streaming Markdown, Attachments, and speech. Defaults to the public glm demo API; the sidebar gear configures a local base URL / model / API key (stored in `localStorage`).
+Matches React 2.10 independent: conversations, Welcome, prompts, ThoughtChain, streaming Markdown, Attachments, and speech. Defaults to the public glm demo API; the sidebar footer gear configures a local base URL / model / API key (stored in `localStorage`).
 
 :::demo
 

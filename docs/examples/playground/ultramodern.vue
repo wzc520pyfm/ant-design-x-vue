@@ -212,12 +212,11 @@ defineRender(() => (
   <XProvider>
     <div class="ax-playground-root" style={shell.shellStyle.value}>
       <div style={shell.sideStyle.value}>
-        <div style={{ ...shell.logoStyle.value, justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <img src={logo} width={24} height={24} alt="logo" draggable={false} />
-            <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit' }}>Ant Design X</span>
-          </div>
-          <PlaygroundModelSettings />
+        <div style={shell.logoStyle.value}>
+          <img src={logo} width={24} height={24} alt="logo" draggable={false} />
+          <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit', whiteSpace: 'nowrap' }}>
+            Ant Design X
+          </span>
         </div>
         <Conversations
           style={{ flex: 1, overflowY: 'auto', marginTop: 12, padding: 0 }}
@@ -334,6 +333,7 @@ defineRender(() => (
             footer={(actionNode: any) => (
               <Flex justify="space-between" align="center">
                 <Flex gap="small" align="center">
+                  <PlaygroundModelSettings compact />
                   <Sender.Switch
                     value={deepThink.value}
                     onChange={(checked: boolean) => {
