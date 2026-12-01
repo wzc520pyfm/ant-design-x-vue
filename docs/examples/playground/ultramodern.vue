@@ -23,6 +23,7 @@ import { computed, defineComponent, onMounted, ref, watch } from 'vue';
 import { OpenAIOutlined } from '../../examples-v2/_shared/openai-outlined';
 import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
+import { PlaygroundModelSettings } from '../../examples-v2/_shared/playground-model-settings';
 import { usePlaygroundShell } from '../../examples-v2/_shared/playground-shell';
 
 /** React docs: compact iframe="800" */
@@ -211,9 +212,12 @@ defineRender(() => (
   <XProvider>
     <div class="ax-playground-root" style={shell.shellStyle.value}>
       <div style={shell.sideStyle.value}>
-        <div style={shell.logoStyle.value}>
-          <img src={logo} width={24} height={24} alt="logo" draggable={false} />
-          <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit' }}>Ant Design X</span>
+        <div style={{ ...shell.logoStyle.value, justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <img src={logo} width={24} height={24} alt="logo" draggable={false} />
+            <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit' }}>Ant Design X</span>
+          </div>
+          <PlaygroundModelSettings />
         </div>
         <Conversations
           style={{ flex: 1, overflowY: 'auto', marginTop: 12, padding: 0 }}

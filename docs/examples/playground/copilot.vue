@@ -39,6 +39,7 @@ import { computed, defineComponent, ref } from 'vue';
 import { OpenAIOutlined } from '../../examples-v2/_shared/openai-outlined';
 import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
+import { PlaygroundModelSettings } from '../../examples-v2/_shared/playground-model-settings';
 
 const { token } = theme.useToken();
 
@@ -389,6 +390,7 @@ const Copilot = defineComponent({
         <div style={styles.value.chatHeader}>
           <div style={styles.value.headerTitle}>✨ {locale.aiCopilot}</div>
           <Space size={0}>
+            <PlaygroundModelSettings compact />
             <Button
               type="text"
               icon={<PlusOutlined />}

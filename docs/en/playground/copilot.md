@@ -9,7 +9,7 @@ import AxPlaygroundCopilotSetup from '../../examples-setup/playground/copilot.vu
 
 # Copilot
 
-Matches React 2.10 copilot: workarea + 400px side panel, Conversations popover, Welcome/Prompts, Suggestion `/`, Attachments, speech, and streaming Markdown/Think. Docs site uses the public glm demo endpoint.
+Matches React 2.10 copilot: workarea + 400px side panel, Conversations popover, Welcome/Prompts, Suggestion `/`, Attachments, speech, and streaming Markdown/Think. Defaults to the public glm demo API; the header gear configures a local base URL / model / API key (stored in `localStorage`).
 
 :::demo
 

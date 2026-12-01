@@ -77,6 +77,19 @@ export const playgroundZh = {
   intent: '意图',
   AbortThinking: '思考已中止',
   ErrThinking: '思考出错',
+  modelSettings: '模型设置',
+  modelSettingsTip:
+    '配置保存在本机 localStorage。默认使用 Ant Design X 公开 glm 演示接口；填写自定义地址与 Key 后走 OpenAI 兼容协议。',
+  modelBaseURL: '接口地址',
+  modelName: '模型',
+  modelApiKey: 'API Key',
+  modelApiKeyPlaceholder: '可选；公开演示接口无需填写',
+  modelSave: '保存',
+  modelReset: '恢复默认',
+  modelSaved: '模型配置已保存，下次发送生效',
+  modelResetDone: '已恢复公开演示接口',
+  modelUsingCustom: '自定义模型',
+  modelUsingDefault: '演示接口',
   historyMessages: {
     newSession: {
       user: '新会话',
