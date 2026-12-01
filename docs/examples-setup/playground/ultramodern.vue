@@ -23,6 +23,7 @@ import { computed, defineComponent, onMounted, ref, watch } from 'vue';
 import { OpenAIOutlined } from '../../examples-v2/_shared/openai-outlined';
 import { createLiveGlmProvider } from '../../examples-v2/_shared/playground-glm-provider';
 import { playgroundZh as locale } from '../../examples-v2/_shared/playground-locale';
+import { PlaygroundModelSettings } from '../../examples-v2/_shared/playground-model-settings';
 import { usePlaygroundShell } from '../../examples-v2/_shared/playground-shell';
 
 /** React docs: compact iframe="800" */
@@ -213,7 +214,9 @@ defineRender(() => (
       <div style={shell.sideStyle.value}>
         <div style={shell.logoStyle.value}>
           <img src={logo} width={24} height={24} alt="logo" draggable={false} />
-          <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit' }}>Ant Design X</span>
+          <span style={{ fontWeight: 700, fontSize: 16, color: 'inherit', whiteSpace: 'nowrap' }}>
+            Ant Design X
+          </span>
         </div>
         <Conversations
           style={{ flex: 1, overflowY: 'auto', marginTop: 12, padding: 0 }}
@@ -330,6 +333,7 @@ defineRender(() => (
             footer={(actionNode: any) => (
               <Flex justify="space-between" align="center">
                 <Flex gap="small" align="center">
+                  <PlaygroundModelSettings compact />
                   <Sender.Switch
                     value={deepThink.value}
                     onChange={(checked: boolean) => {

@@ -5,38 +5,55 @@ import {
   type XModelParams,
   type XModelResponse,
 } from 'ant-design-x-vue';
+import {
+  PLAYGROUND_GLM_MODEL,
+  PLAYGROUND_GLM_URL,
+  playgroundAuthHeaders,
+  playgroundModelCacheKey,
+  playgroundModelConfig,
+  playgroundModelConfigVersion,
+} from './playground-model-config';
 
-/** Public Ant Design X demo endpoint used by React `@ant-design/x` 2.10 playgrounds. */
-export const PLAYGROUND_GLM_URL = 'https://api.x.ant.design/api/big_model_glm-4.5-flash';
-export const PLAYGROUND_GLM_MODEL = 'glm-4.5-flash';
+export { PLAYGROUND_GLM_MODEL, PLAYGROUND_GLM_URL };
 
 export type PlaygroundGlmProvider = DeepSeekChatProvider;
 
 /**
- * One DeepSeekChatProvider per conversation key (React playground parity).
+ * One DeepSeekChatProvider per conversation key + model config fingerprint
+ * (React playground parity; docs demos can override URL / model / API key).
  */
 export function createGlmProviderFactory(options?: {
   thinkingDisabled?: boolean;
 }) {
   const caches = new Map<string, DeepSeekChatProvider>();
   const thinkingDisabled = options?.thinkingDisabled ?? false;
+  let seenVersion = playgroundModelConfigVersion.value;
 
   const factory = (conversationKey: string) => {
-    const key = conversationKey || 'default';
+    if (seenVersion !== playgroundModelConfigVersion.value) {
+      caches.clear();
+      seenVersion = playgroundModelConfigVersion.value;
+    }
+    const config = playgroundModelConfig.value;
+    const key = playgroundModelCacheKey(
+      conversationKey || 'default',
+      config,
+    );
     let provider = caches.get(key);
     if (!provider) {
       provider = new DeepSeekChatProvider({
         request: XRequest<XModelParams, Partial<Record<SSEFields, XModelResponse>>>(
-          PLAYGROUND_GLM_URL,
+          config.baseURL,
           {
             manual: true,
             params: {
               stream: true,
-              model: PLAYGROUND_GLM_MODEL,
+              model: config.model,
               ...(thinkingDisabled
                 ? { thinking: { type: 'disabled' as const } }
                 : {}),
             },
+            headers: playgroundAuthHeaders(config.apiKey),
           },
         ),
       });
@@ -69,6 +86,8 @@ export function createLiveGlmProvider(
   };
 
   const seed = factory('__playground_glm_seed__');
+  /** Provider that last called `run()` — keep aborting it after config swaps. */
+  let activeProvider: DeepSeekChatProvider | null = null;
 
   const requestFacade = {
     get manual() {
@@ -81,16 +100,21 @@ export function createLiveGlmProvider(
       return (current().request as any).baseURL;
     },
     get isRequesting() {
+      if (activeProvider?.request.isRequesting) {
+        return true;
+      }
       return current().request.isRequesting;
     },
     get asyncHandler() {
       return (current().request as any).asyncHandler;
     },
     abort(...args: any[]) {
-      return (current().request.abort as any)(...args);
+      const target = activeProvider ?? current();
+      return (target.request.abort as any)(...args);
     },
     run(...args: any[]) {
-      return (current().request.run as any)(...args);
+      activeProvider = current();
+      return (activeProvider.request.run as any)(...args);
     },
   };
 
