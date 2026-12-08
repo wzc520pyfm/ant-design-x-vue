@@ -145,9 +145,9 @@ defineRender(() => {
       style={listStyle}
     >
       <TransitionGroup onEnter={onEnter} onLeave={onLeave} css={false}>
-         {items.map((item) => {
+         {items.map((item, index) => {
          return <FileListCard
-          key={item.uid}
+          key={item.uid ?? `${item.name ?? 'file'}-${index}`}
           prefixCls={prefixCls}
           item={item}
           onRemove={onRemove}
