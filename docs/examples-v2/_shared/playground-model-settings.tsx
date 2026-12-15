@@ -1,3 +1,4 @@
+import { DownOutlined } from '@ant-design/icons-vue';
 import {
   Button,
   Form,
@@ -11,7 +12,6 @@ import {
 import { computed, defineComponent, ref, useId, watch } from 'vue';
 import { resolvePlaygroundModelSettingsLocale } from './playground-locale';
 import {
-  PLAYGROUND_MODEL_PROVIDER_PRESETS,
   PlaygroundModelConfigError,
   applyPlaygroundModelConfig,
   applyPlaygroundModelProviderPreset,
@@ -24,8 +24,8 @@ import {
 
 /**
  * Shared model / API key settings for ultramodern, independent, and copilot.
- * Model choice is a normal ant-design-vue Select. Picking「自定义」opens the
- * endpoint / key popover (no separate gear button).
+ * Click the model trigger → open settings panel with Provider switch +
+ * endpoint / model / key (same interaction shape as the reference UI).
  */
 export const PlaygroundModelSettings = defineComponent({
   name: 'PlaygroundModelSettings',
@@ -36,51 +36,37 @@ export const PlaygroundModelSettings = defineComponent({
     buttonStyle: { type: Object, default: undefined },
   },
   setup() {
-    const settingsOpen = ref(false);
+    const open = ref(false);
     const draft = ref<PlaygroundModelConfig>({ ...playgroundModelConfig.value });
+    const draftProviderId = ref<PlaygroundModelProviderId>(
+      resolvePlaygroundModelProviderId(playgroundModelConfig.value),
+    );
     const locale = computed(() => resolvePlaygroundModelSettingsLocale());
     const fieldIdPrefix = useId();
     const fieldIds = {
+      provider: `${fieldIdPrefix}-provider`,
       baseURL: `${fieldIdPrefix}-base-url`,
       model: `${fieldIdPrefix}-model`,
       apiKey: `${fieldIdPrefix}-api-key`,
     };
 
-    watch(settingsOpen, (visible) => {
+    watch(open, (visible) => {
       if (visible) {
         draft.value = { ...playgroundModelConfig.value };
+        draftProviderId.value = resolvePlaygroundModelProviderId(draft.value);
       }
     });
 
-    const activeProviderId = computed(() =>
-      resolvePlaygroundModelProviderId(playgroundModelConfig.value),
+    const activeModelLabel = computed(
+      () => playgroundModelConfig.value.model || locale.value.modelUsingDefault,
     );
 
-    const selectOptions = computed(() => {
-      const customModel = playgroundModelConfig.value.model;
-      const customLabel =
-        activeProviderId.value === 'custom' && customModel
-          ? customModel
-          : locale.value.modelProviderCustom;
-      return [
-        {
-          value: 'demo',
-          label: PLAYGROUND_MODEL_PROVIDER_PRESETS.demo.model,
-        },
-        {
-          value: 'deepseek',
-          label: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.model,
-        },
-        {
-          value: 'openai',
-          label: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.model,
-        },
-        {
-          value: 'custom',
-          label: customLabel,
-        },
-      ];
-    });
+    const providerOptions = computed(() => [
+      { value: 'demo', label: locale.value.modelProviderDemo },
+      { value: 'deepseek', label: locale.value.modelProviderDeepSeek },
+      { value: 'openai', label: locale.value.modelProviderOpenAI },
+      { value: 'custom', label: locale.value.modelProviderCustom },
+    ]);
 
     function errorMessage(error: unknown): string {
       if (error instanceof PlaygroundModelConfigError) {
@@ -100,36 +86,30 @@ export const PlaygroundModelSettings = defineComponent({
       return error instanceof Error ? error.message : String(error);
     }
 
-    function persistConfig(config: PlaygroundModelConfig) {
-      const result = applyPlaygroundModelConfig(config);
-      if (result.persisted) {
-        message.success(locale.value.modelSaved);
-      } else {
-        message.warning(locale.value.modelSavedMemoryOnly);
-      }
-      return result;
-    }
-
-    /** Fires even when re-selecting the current option (unlike onChange). */
-    function onSelectOption(value: PlaygroundModelProviderId) {
-      if (value === 'custom') {
-        settingsOpen.value = true;
+    function onProviderChange(next: PlaygroundModelProviderId) {
+      draftProviderId.value = next;
+      if (next === 'custom') {
         return;
       }
-      try {
-        persistConfig(
-          applyPlaygroundModelProviderPreset(value, playgroundModelConfig.value),
-        );
-        settingsOpen.value = false;
-      } catch (error) {
-        message.error(errorMessage(error));
+      draft.value = applyPlaygroundModelProviderPreset(next, draft.value);
+    }
+
+    function onDraftFieldChange(patch: Partial<PlaygroundModelConfig>) {
+      draft.value = { ...draft.value, ...patch };
+      if (draftProviderId.value !== 'custom') {
+        draftProviderId.value = resolvePlaygroundModelProviderId(draft.value);
       }
     }
 
     function onSave() {
       try {
-        persistConfig(draft.value);
-        settingsOpen.value = false;
+        const result = applyPlaygroundModelConfig(draft.value);
+        open.value = false;
+        if (result.persisted) {
+          message.success(locale.value.modelSaved);
+        } else {
+          message.warning(locale.value.modelSavedMemoryOnly);
+        }
       } catch (error) {
         message.error(errorMessage(error));
       }
@@ -139,7 +119,8 @@ export const PlaygroundModelSettings = defineComponent({
       try {
         const result = resetPlaygroundModelConfig();
         draft.value = { ...result.config };
-        settingsOpen.value = false;
+        draftProviderId.value = 'demo';
+        open.value = false;
         if (result.persisted) {
           message.success(locale.value.modelResetDone);
         } else {
@@ -181,21 +162,28 @@ export const PlaygroundModelSettings = defineComponent({
   margin-bottom: 8px;
 }
 .ax-playground-model-settings-body .ant-input,
-.ax-playground-model-settings-body .ant-input-affix-wrapper {
+.ax-playground-model-settings-body .ant-input-affix-wrapper,
+.ax-playground-model-settings-body .ant-select {
   max-width: 100%;
 }
-.ax-playground-model-select {
-  min-width: 148px;
+.ax-playground-model-trigger {
   max-width: 200px;
+}
+.ax-playground-model-trigger-label {
+  display: inline-block;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }`}
         </style>
         <Popover
-          // Fully controlled: open only when picking「自定义」, not on Select click.
-          trigger={[]}
+          trigger="click"
           placement="topLeft"
-          open={settingsOpen.value}
+          open={open.value}
           onOpenChange={(next: boolean) => {
-            settingsOpen.value = next;
+            open.value = next;
           }}
           overlayClassName="ax-playground-model-settings"
           content={
@@ -210,13 +198,19 @@ export const PlaygroundModelSettings = defineComponent({
                 {locale.value.modelSettingsTip}
               </Typography.Paragraph>
               <Form layout="vertical" size="small" requiredMark={false}>
+                <Form.Item label={locale.value.modelProvider} htmlFor={fieldIds.provider}>
+                  <Select
+                    id={fieldIds.provider}
+                    value={draftProviderId.value}
+                    options={providerOptions.value}
+                    onChange={(value: PlaygroundModelProviderId) => onProviderChange(value)}
+                  />
+                </Form.Item>
                 <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
                   <Input
                     id={fieldIds.baseURL}
                     value={draft.value.baseURL}
-                    onUpdate:value={(v: string) => {
-                      draft.value = { ...draft.value, baseURL: v };
-                    }}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ baseURL: v })}
                     placeholder="https://api.openai.com/v1/chat/completions"
                   />
                 </Form.Item>
@@ -224,9 +218,7 @@ export const PlaygroundModelSettings = defineComponent({
                   <Input
                     id={fieldIds.model}
                     value={draft.value.model}
-                    onUpdate:value={(v: string) => {
-                      draft.value = { ...draft.value, model: v };
-                    }}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ model: v })}
                     placeholder="gpt-4o-mini"
                   />
                 </Form.Item>
@@ -234,9 +226,7 @@ export const PlaygroundModelSettings = defineComponent({
                   <Input.Password
                     id={fieldIds.apiKey}
                     value={draft.value.apiKey}
-                    onUpdate:value={(v: string) => {
-                      draft.value = { ...draft.value, apiKey: v };
-                    }}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ apiKey: v })}
                     placeholder={locale.value.modelApiKeyPlaceholder}
                     autocomplete="off"
                   />
@@ -253,15 +243,15 @@ export const PlaygroundModelSettings = defineComponent({
             </div>
           }
         >
-          <Select
-            class="ax-playground-model-select"
+          <Button
+            class="ax-playground-model-trigger"
             size="small"
-            value={activeProviderId.value}
-            options={selectOptions.value}
-            onSelect={(value: PlaygroundModelProviderId) => onSelectOption(value)}
-            dropdownMatchSelectWidth={false}
-            aria-label={locale.value.modelName}
-          />
+            title={locale.value.modelSettings}
+            aria-label={`${locale.value.modelSettings}: ${activeModelLabel.value}`}
+          >
+            <span class="ax-playground-model-trigger-label">{activeModelLabel.value}</span>
+            <DownOutlined style={{ fontSize: 10, marginInlineStart: 6 }} />
+          </Button>
         </Popover>
       </>
     );
