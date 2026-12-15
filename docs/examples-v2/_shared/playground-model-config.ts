@@ -51,8 +51,6 @@ export type PlaygroundModelProviderId =
 
 export type PlaygroundModelProviderPreset = {
   id: PlaygroundModelProviderId;
-  /** Accent used by the selector chip. */
-  color: string;
   baseURL: string;
   model: string;
 };
@@ -63,19 +61,16 @@ export const PLAYGROUND_MODEL_PROVIDER_PRESETS: Record<
 > = {
   demo: {
     id: 'demo',
-    color: '#1677ff',
     baseURL: PLAYGROUND_GLM_URL,
     model: PLAYGROUND_GLM_MODEL,
   },
   deepseek: {
     id: 'deepseek',
-    color: '#4d6bfe',
     baseURL: 'https://api.deepseek.com/chat/completions',
-    model: 'deepseek-chat',
+    model: 'deepseek-flash',
   },
   openai: {
     id: 'openai',
-    color: '#10a37f',
     baseURL: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-4o-mini',
   },
@@ -245,9 +240,18 @@ export function isCustomPlaygroundModelConfig(
   );
 }
 
+function endpointOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Infer which preset (or custom) matches the active config — used for the
- * selector chip icon/color and the Provider dropdown value.
+ * Provider dropdown value. Exact preset URL+model match first; otherwise
+ * fall back to host heuristics, then custom.
  */
 export function resolvePlaygroundModelProviderId(
   config: PlaygroundModelConfig = playgroundModelConfig.value,
@@ -255,13 +259,15 @@ export function resolvePlaygroundModelProviderId(
   const base = config.baseURL.trim().toLowerCase();
   const model = config.model.trim().toLowerCase();
 
-  if (
-    base === PLAYGROUND_GLM_URL.toLowerCase() &&
-    model === PLAYGROUND_GLM_MODEL.toLowerCase() &&
-    !config.apiKey
-  ) {
-    return 'demo';
+  for (const preset of Object.values(PLAYGROUND_MODEL_PROVIDER_PRESETS)) {
+    if (
+      base === preset.baseURL.toLowerCase() &&
+      model === preset.model.toLowerCase()
+    ) {
+      return preset.id;
+    }
   }
+
   if (base.includes('deepseek.com') || model.includes('deepseek')) {
     return 'deepseek';
   }
@@ -284,10 +290,18 @@ export function applyPlaygroundModelProviderPreset(
   current: PlaygroundModelConfig,
 ): PlaygroundModelConfig {
   const preset = PLAYGROUND_MODEL_PROVIDER_PRESETS[id];
+  const nextOrigin = endpointOrigin(preset.baseURL);
+  const currentOrigin = endpointOrigin(current.baseURL);
+  // Never carry credentials across origins; Demo never needs a key.
+  const keepKey =
+    id !== 'demo' &&
+    Boolean(current.apiKey) &&
+    nextOrigin !== null &&
+    nextOrigin === currentOrigin;
+
   return {
     baseURL: preset.baseURL,
     model: preset.model,
-    // Keep key when switching providers so users can re-save quickly.
-    apiKey: current.apiKey,
+    apiKey: keepKey ? current.apiKey : '',
   };
 }

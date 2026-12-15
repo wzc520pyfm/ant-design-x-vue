@@ -273,15 +273,38 @@ describe('playground-model-config', () => {
     ).toBe('custom');
   });
 
-  it('applies provider presets while keeping the API key', () => {
+  it('clears API key when preset switches endpoint origin', () => {
     const next = applyPlaygroundModelProviderPreset('deepseek', {
       baseURL: DEFAULT_PLAYGROUND_MODEL_CONFIG.baseURL,
       model: DEFAULT_PLAYGROUND_MODEL_CONFIG.model,
-      apiKey: 'sk-keep',
+      apiKey: 'sk-openai',
     });
     expect(next).toEqual({
       baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.baseURL,
       model: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.model,
+      apiKey: '',
+    });
+  });
+
+  it('clears API key when switching to the public demo preset', () => {
+    const next = applyPlaygroundModelProviderPreset('demo', {
+      baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.baseURL,
+      model: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.model,
+      apiKey: 'sk-openai',
+    });
+    expect(next.apiKey).toBe('');
+    expect(next.baseURL).toBe(PLAYGROUND_MODEL_PROVIDER_PRESETS.demo.baseURL);
+  });
+
+  it('keeps API key when switching presets on the same origin', () => {
+    const next = applyPlaygroundModelProviderPreset('openai', {
+      baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.baseURL,
+      model: 'gpt-4o',
+      apiKey: 'sk-keep',
+    });
+    expect(next).toEqual({
+      baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.baseURL,
+      model: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.model,
       apiKey: 'sk-keep',
     });
   });
