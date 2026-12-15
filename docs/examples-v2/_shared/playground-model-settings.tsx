@@ -1,4 +1,3 @@
-import { SettingOutlined } from '@ant-design/icons-vue';
 import {
   Button,
   Form,
@@ -25,8 +24,8 @@ import {
 
 /**
  * Shared model / API key settings for ultramodern, independent, and copilot.
- * Model choice is a normal ant-design-vue Select; endpoint / key stay in a
- * settings popover opened via the adjacent button (or by picking Custom).
+ * Model choice is a normal ant-design-vue Select. Picking「自定义」opens the
+ * endpoint / key popover (no separate gear button).
  */
 export const PlaygroundModelSettings = defineComponent({
   name: 'PlaygroundModelSettings',
@@ -111,15 +110,17 @@ export const PlaygroundModelSettings = defineComponent({
       return result;
     }
 
-    function onSelectChange(next: PlaygroundModelProviderId) {
-      if (next === 'custom') {
+    /** Fires even when re-selecting the current option (unlike onChange). */
+    function onSelectOption(value: PlaygroundModelProviderId) {
+      if (value === 'custom') {
         settingsOpen.value = true;
         return;
       }
       try {
         persistConfig(
-          applyPlaygroundModelProviderPreset(next, playgroundModelConfig.value),
+          applyPlaygroundModelProviderPreset(value, playgroundModelConfig.value),
         );
+        settingsOpen.value = false;
       } catch (error) {
         message.error(errorMessage(error));
       }
@@ -188,89 +189,80 @@ export const PlaygroundModelSettings = defineComponent({
   max-width: 200px;
 }`}
         </style>
-        <Space size={4} align="center">
+        <Popover
+          // Fully controlled: open only when picking「自定义」, not on Select click.
+          trigger={[]}
+          placement="topLeft"
+          open={settingsOpen.value}
+          onOpenChange={(next: boolean) => {
+            settingsOpen.value = next;
+          }}
+          overlayClassName="ax-playground-model-settings"
+          content={
+            <div class="ax-playground-model-settings-body">
+              <Typography.Title level={5} class="ax-playground-model-settings-title">
+                {locale.value.modelSettings}
+              </Typography.Title>
+              <Typography.Paragraph
+                type="secondary"
+                class="ax-playground-model-settings-tip"
+              >
+                {locale.value.modelSettingsTip}
+              </Typography.Paragraph>
+              <Form layout="vertical" size="small" requiredMark={false}>
+                <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
+                  <Input
+                    id={fieldIds.baseURL}
+                    value={draft.value.baseURL}
+                    onUpdate:value={(v: string) => {
+                      draft.value = { ...draft.value, baseURL: v };
+                    }}
+                    placeholder="https://api.openai.com/v1/chat/completions"
+                  />
+                </Form.Item>
+                <Form.Item label={locale.value.modelName} htmlFor={fieldIds.model}>
+                  <Input
+                    id={fieldIds.model}
+                    value={draft.value.model}
+                    onUpdate:value={(v: string) => {
+                      draft.value = { ...draft.value, model: v };
+                    }}
+                    placeholder="gpt-4o-mini"
+                  />
+                </Form.Item>
+                <Form.Item label={locale.value.modelApiKey} htmlFor={fieldIds.apiKey}>
+                  <Input.Password
+                    id={fieldIds.apiKey}
+                    value={draft.value.apiKey}
+                    onUpdate:value={(v: string) => {
+                      draft.value = { ...draft.value, apiKey: v };
+                    }}
+                    placeholder={locale.value.modelApiKeyPlaceholder}
+                    autocomplete="off"
+                  />
+                </Form.Item>
+              </Form>
+              <Space size={8}>
+                <Button type="primary" size="small" onClick={onSave}>
+                  {locale.value.modelSave}
+                </Button>
+                <Button size="small" onClick={onReset}>
+                  {locale.value.modelReset}
+                </Button>
+              </Space>
+            </div>
+          }
+        >
           <Select
             class="ax-playground-model-select"
             size="small"
             value={activeProviderId.value}
             options={selectOptions.value}
-            onChange={(value: PlaygroundModelProviderId) => onSelectChange(value)}
+            onSelect={(value: PlaygroundModelProviderId) => onSelectOption(value)}
             dropdownMatchSelectWidth={false}
             aria-label={locale.value.modelName}
           />
-          <Popover
-            trigger="click"
-            placement="topLeft"
-            open={settingsOpen.value}
-            onOpenChange={(next: boolean) => {
-              settingsOpen.value = next;
-            }}
-            overlayClassName="ax-playground-model-settings"
-            content={
-              <div class="ax-playground-model-settings-body">
-                <Typography.Title level={5} class="ax-playground-model-settings-title">
-                  {locale.value.modelSettings}
-                </Typography.Title>
-                <Typography.Paragraph
-                  type="secondary"
-                  class="ax-playground-model-settings-tip"
-                >
-                  {locale.value.modelSettingsTip}
-                </Typography.Paragraph>
-                <Form layout="vertical" size="small" requiredMark={false}>
-                  <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
-                    <Input
-                      id={fieldIds.baseURL}
-                      value={draft.value.baseURL}
-                      onUpdate:value={(v: string) => {
-                        draft.value = { ...draft.value, baseURL: v };
-                      }}
-                      placeholder="https://api.openai.com/v1/chat/completions"
-                    />
-                  </Form.Item>
-                  <Form.Item label={locale.value.modelName} htmlFor={fieldIds.model}>
-                    <Input
-                      id={fieldIds.model}
-                      value={draft.value.model}
-                      onUpdate:value={(v: string) => {
-                        draft.value = { ...draft.value, model: v };
-                      }}
-                      placeholder="gpt-4o-mini"
-                    />
-                  </Form.Item>
-                  <Form.Item label={locale.value.modelApiKey} htmlFor={fieldIds.apiKey}>
-                    <Input.Password
-                      id={fieldIds.apiKey}
-                      value={draft.value.apiKey}
-                      onUpdate:value={(v: string) => {
-                        draft.value = { ...draft.value, apiKey: v };
-                      }}
-                      placeholder={locale.value.modelApiKeyPlaceholder}
-                      autocomplete="off"
-                    />
-                  </Form.Item>
-                </Form>
-                <Space size={8}>
-                  <Button type="primary" size="small" onClick={onSave}>
-                    {locale.value.modelSave}
-                  </Button>
-                  <Button size="small" onClick={onReset}>
-                    {locale.value.modelReset}
-                  </Button>
-                </Space>
-              </div>
-            }
-          >
-            <Button
-              type="text"
-              size="small"
-              icon={<SettingOutlined />}
-              title={locale.value.modelSettings}
-              aria-label={locale.value.modelSettings}
-              style={{ width: 28, height: 28, padding: 0 }}
-            />
-          </Popover>
-        </Space>
+        </Popover>
       </>
     );
   },
