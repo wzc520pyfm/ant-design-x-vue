@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PLAYGROUND_MODEL_CONFIG,
+  PLAYGROUND_MODEL_PROVIDER_PRESETS,
   PLAYGROUND_MODEL_STORAGE_KEY,
   PlaygroundModelConfigError,
   applyPlaygroundModelConfig,
+  applyPlaygroundModelProviderPreset,
   isCustomPlaygroundModelConfig,
   loadPlaygroundModelConfig,
   playgroundAuthHeaders,
@@ -11,6 +13,7 @@ import {
   playgroundModelConfig,
   playgroundModelConfigVersion,
   resetPlaygroundModelConfig,
+  resolvePlaygroundModelProviderId,
   sanitizeConfig,
   savePlaygroundModelConfig,
 } from '../../examples-v2/_shared/playground-model-config';
@@ -236,10 +239,50 @@ describe('playground-model-config', () => {
     expect(resolvePlaygroundModelSettingsLocale('/en/playground/ultramodern')).toMatchObject({
       modelSettings: 'Model settings',
       modelSave: 'Save',
+      modelProvider: 'Provider',
     });
     expect(resolvePlaygroundModelSettingsLocale('/playground/ultramodern')).toMatchObject({
       modelSettings: '模型设置',
       modelSave: '保存',
+      modelProvider: '供应商',
+    });
+  });
+
+  it('resolves provider presets from config', () => {
+    expect(resolvePlaygroundModelProviderId(DEFAULT_PLAYGROUND_MODEL_CONFIG)).toBe('demo');
+    expect(
+      resolvePlaygroundModelProviderId({
+        baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.baseURL,
+        model: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.model,
+        apiKey: 'sk-test',
+      }),
+    ).toBe('deepseek');
+    expect(
+      resolvePlaygroundModelProviderId({
+        baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.openai.baseURL,
+        model: 'gpt-4o',
+        apiKey: '',
+      }),
+    ).toBe('openai');
+    expect(
+      resolvePlaygroundModelProviderId({
+        baseURL: 'https://example.com/v1/chat/completions',
+        model: 'my-model',
+        apiKey: '',
+      }),
+    ).toBe('custom');
+  });
+
+  it('applies provider presets while keeping the API key', () => {
+    const next = applyPlaygroundModelProviderPreset('deepseek', {
+      baseURL: DEFAULT_PLAYGROUND_MODEL_CONFIG.baseURL,
+      model: DEFAULT_PLAYGROUND_MODEL_CONFIG.model,
+      apiKey: 'sk-keep',
+    });
+    expect(next).toEqual({
+      baseURL: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.baseURL,
+      model: PLAYGROUND_MODEL_PROVIDER_PRESETS.deepseek.model,
+      apiKey: 'sk-keep',
     });
   });
 });

@@ -390,7 +390,7 @@ const Copilot = defineComponent({
         <div style={styles.value.chatHeader}>
           <div style={styles.value.headerTitle}>✨ {locale.aiCopilot}</div>
           <Space size={0} align="center">
-            <PlaygroundModelSettings compact buttonStyle={styles.value.headerButton} />
+            <PlaygroundModelSettings compact />
             <Button
               type="text"
               icon={<PlusOutlined />}

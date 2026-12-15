@@ -42,6 +42,46 @@ export const DEFAULT_PLAYGROUND_MODEL_CONFIG: PlaygroundModelConfig = {
   apiKey: '',
 };
 
+/** Built-in provider presets for the playground model selector. */
+export type PlaygroundModelProviderId =
+  | 'demo'
+  | 'deepseek'
+  | 'openai'
+  | 'custom';
+
+export type PlaygroundModelProviderPreset = {
+  id: PlaygroundModelProviderId;
+  /** Accent used by the selector chip. */
+  color: string;
+  baseURL: string;
+  model: string;
+};
+
+export const PLAYGROUND_MODEL_PROVIDER_PRESETS: Record<
+  Exclude<PlaygroundModelProviderId, 'custom'>,
+  PlaygroundModelProviderPreset
+> = {
+  demo: {
+    id: 'demo',
+    color: '#1677ff',
+    baseURL: PLAYGROUND_GLM_URL,
+    model: PLAYGROUND_GLM_MODEL,
+  },
+  deepseek: {
+    id: 'deepseek',
+    color: '#4d6bfe',
+    baseURL: 'https://api.deepseek.com/chat/completions',
+    model: 'deepseek-chat',
+  },
+  openai: {
+    id: 'openai',
+    color: '#10a37f',
+    baseURL: 'https://api.openai.com/v1/chat/completions',
+    model: 'gpt-4o-mini',
+  },
+};
+
+
 function isLocalhostHttpUrl(url: URL): boolean {
   return (
     url.protocol === 'http:' &&
@@ -203,4 +243,51 @@ export function isCustomPlaygroundModelConfig(
     config.model !== DEFAULT_PLAYGROUND_MODEL_CONFIG.model ||
     Boolean(config.apiKey)
   );
+}
+
+/**
+ * Infer which preset (or custom) matches the active config — used for the
+ * selector chip icon/color and the Provider dropdown value.
+ */
+export function resolvePlaygroundModelProviderId(
+  config: PlaygroundModelConfig = playgroundModelConfig.value,
+): PlaygroundModelProviderId {
+  const base = config.baseURL.trim().toLowerCase();
+  const model = config.model.trim().toLowerCase();
+
+  if (
+    base === PLAYGROUND_GLM_URL.toLowerCase() &&
+    model === PLAYGROUND_GLM_MODEL.toLowerCase() &&
+    !config.apiKey
+  ) {
+    return 'demo';
+  }
+  if (base.includes('deepseek.com') || model.includes('deepseek')) {
+    return 'deepseek';
+  }
+  if (
+    base.includes('openai.com') ||
+    model.startsWith('gpt-') ||
+    model.startsWith('o1') ||
+    model.startsWith('o3')
+  ) {
+    return 'openai';
+  }
+  if (base === PLAYGROUND_GLM_URL.toLowerCase() || model.includes('glm')) {
+    return 'demo';
+  }
+  return 'custom';
+}
+
+export function applyPlaygroundModelProviderPreset(
+  id: Exclude<PlaygroundModelProviderId, 'custom'>,
+  current: PlaygroundModelConfig,
+): PlaygroundModelConfig {
+  const preset = PLAYGROUND_MODEL_PROVIDER_PRESETS[id];
+  return {
+    baseURL: preset.baseURL,
+    model: preset.model,
+    // Keep key when switching providers so users can re-save quickly.
+    apiKey: current.apiKey,
+  };
 }
