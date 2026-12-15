@@ -42,6 +42,41 @@ export const DEFAULT_PLAYGROUND_MODEL_CONFIG: PlaygroundModelConfig = {
   apiKey: '',
 };
 
+/** Built-in provider presets for the playground model selector. */
+export type PlaygroundModelProviderId =
+  | 'demo'
+  | 'deepseek'
+  | 'openai'
+  | 'custom';
+
+export type PlaygroundModelProviderPreset = {
+  id: PlaygroundModelProviderId;
+  baseURL: string;
+  model: string;
+};
+
+export const PLAYGROUND_MODEL_PROVIDER_PRESETS: Record<
+  Exclude<PlaygroundModelProviderId, 'custom'>,
+  PlaygroundModelProviderPreset
+> = {
+  demo: {
+    id: 'demo',
+    baseURL: PLAYGROUND_GLM_URL,
+    model: PLAYGROUND_GLM_MODEL,
+  },
+  deepseek: {
+    id: 'deepseek',
+    baseURL: 'https://api.deepseek.com/chat/completions',
+    model: 'deepseek-flash',
+  },
+  openai: {
+    id: 'openai',
+    baseURL: 'https://api.openai.com/v1/chat/completions',
+    model: 'gpt-4o-mini',
+  },
+};
+
+
 function isLocalhostHttpUrl(url: URL): boolean {
   return (
     url.protocol === 'http:' &&
@@ -203,4 +238,70 @@ export function isCustomPlaygroundModelConfig(
     config.model !== DEFAULT_PLAYGROUND_MODEL_CONFIG.model ||
     Boolean(config.apiKey)
   );
+}
+
+function endpointOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Infer which preset (or custom) matches the active config — used for the
+ * Provider dropdown value. Exact preset URL+model match first; otherwise
+ * fall back to host heuristics, then custom.
+ */
+export function resolvePlaygroundModelProviderId(
+  config: PlaygroundModelConfig = playgroundModelConfig.value,
+): PlaygroundModelProviderId {
+  const base = config.baseURL.trim().toLowerCase();
+  const model = config.model.trim().toLowerCase();
+
+  for (const preset of Object.values(PLAYGROUND_MODEL_PROVIDER_PRESETS)) {
+    if (
+      base === preset.baseURL.toLowerCase() &&
+      model === preset.model.toLowerCase()
+    ) {
+      return preset.id;
+    }
+  }
+
+  if (base.includes('deepseek.com') || model.includes('deepseek')) {
+    return 'deepseek';
+  }
+  if (
+    base.includes('openai.com') ||
+    model.startsWith('gpt-') ||
+    model.startsWith('o1') ||
+    model.startsWith('o3')
+  ) {
+    return 'openai';
+  }
+  if (base === PLAYGROUND_GLM_URL.toLowerCase() || model.includes('glm')) {
+    return 'demo';
+  }
+  return 'custom';
+}
+
+export function applyPlaygroundModelProviderPreset(
+  id: Exclude<PlaygroundModelProviderId, 'custom'>,
+  current: PlaygroundModelConfig,
+): PlaygroundModelConfig {
+  const preset = PLAYGROUND_MODEL_PROVIDER_PRESETS[id];
+  const nextOrigin = endpointOrigin(preset.baseURL);
+  const currentOrigin = endpointOrigin(current.baseURL);
+  // Never carry credentials across origins; Demo never needs a key.
+  const keepKey =
+    id !== 'demo' &&
+    Boolean(current.apiKey) &&
+    nextOrigin !== null &&
+    nextOrigin === currentOrigin;
+
+  return {
+    baseURL: preset.baseURL,
+    model: preset.model,
+    apiKey: keepKey ? current.apiKey : '',
+  };
 }
