@@ -30,6 +30,19 @@ const {
 const listCls = computed(() => `${prefixCls}-list`);
 const containerRef = ref<HTMLDivElement | null>(null);
 
+// Items without a uid are keyed by name and occurrence, so removing another file keeps their key.
+// Upload writes an `__AUTO__` uid on such items after the first render, so that uid counts as none.
+// The prefixes keep a fallback key from matching a uid the user supplied.
+const itemKeys = computed(() => {
+  const seen = new Map<string, number>();
+  return items.map(({ uid, name = '' }) => {
+    if (uid && !uid.startsWith('__AUTO__')) return `uid:${uid}`;
+    const count = seen.get(name) ?? 0;
+    seen.set(name, count + 1);
+    return `name:${count}:${name}`;
+  });
+});
+
 const [firstMount, setFirstMount] = useState(false);
 
 // has disabled
@@ -145,9 +158,9 @@ defineRender(() => {
       style={listStyle}
     >
       <TransitionGroup onEnter={onEnter} onLeave={onLeave} css={false}>
-         {items.map((item) => {
+         {items.map((item, index) => {
          return <FileListCard
-          key={item.uid}
+          key={itemKeys.value[index]}
           prefixCls={prefixCls}
           item={item}
           onRemove={onRemove}
