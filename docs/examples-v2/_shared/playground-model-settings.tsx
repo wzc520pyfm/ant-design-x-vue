@@ -1,34 +1,50 @@
-import { SettingOutlined } from '@ant-design/icons-vue';
-import { Button, Form, Input, Popover, Space, Tag, Typography, message } from 'ant-design-vue';
+import { DownOutlined } from '@ant-design/icons-vue';
+import {
+  Button,
+  Form,
+  Input,
+  Popover,
+  Select,
+  Space,
+  Typography,
+  message,
+} from 'ant-design-vue';
 import { computed, defineComponent, ref, useId, watch } from 'vue';
 import { resolvePlaygroundModelSettingsLocale } from './playground-locale';
 import {
   PlaygroundModelConfigError,
   applyPlaygroundModelConfig,
-  isCustomPlaygroundModelConfig,
+  applyPlaygroundModelProviderPreset,
   playgroundModelConfig,
   resetPlaygroundModelConfig,
+  resolvePlaygroundModelProviderId,
   type PlaygroundModelConfig,
+  type PlaygroundModelProviderId,
 } from './playground-model-config';
 
 /**
  * Shared model / API key settings for ultramodern, independent, and copilot.
- * Persists to localStorage; does not put secrets in the docs build.
+ * Click the model trigger → open settings panel with Provider switch +
+ * endpoint / model / key (same interaction shape as the reference UI).
  */
 export const PlaygroundModelSettings = defineComponent({
   name: 'PlaygroundModelSettings',
   props: {
-    /** Icon-only trigger (no「演示接口」tag). */
+    /** Kept for call-site compatibility. */
     compact: { type: Boolean, default: false },
-    /** Override trigger button style (e.g. copilot header `fontSize: 18`). */
+    /** Legacy prop from the gear-button era; ignored. */
     buttonStyle: { type: Object, default: undefined },
   },
-  setup(props) {
+  setup() {
     const open = ref(false);
     const draft = ref<PlaygroundModelConfig>({ ...playgroundModelConfig.value });
+    const draftProviderId = ref<PlaygroundModelProviderId>(
+      resolvePlaygroundModelProviderId(playgroundModelConfig.value),
+    );
     const locale = computed(() => resolvePlaygroundModelSettingsLocale());
     const fieldIdPrefix = useId();
     const fieldIds = {
+      provider: `${fieldIdPrefix}-provider`,
       baseURL: `${fieldIdPrefix}-base-url`,
       model: `${fieldIdPrefix}-model`,
       apiKey: `${fieldIdPrefix}-api-key`,
@@ -37,10 +53,20 @@ export const PlaygroundModelSettings = defineComponent({
     watch(open, (visible) => {
       if (visible) {
         draft.value = { ...playgroundModelConfig.value };
+        draftProviderId.value = resolvePlaygroundModelProviderId(draft.value);
       }
     });
 
-    const custom = computed(() => isCustomPlaygroundModelConfig(playgroundModelConfig.value));
+    const activeModelLabel = computed(
+      () => playgroundModelConfig.value.model || locale.value.modelUsingDefault,
+    );
+
+    const providerOptions = computed(() => [
+      { value: 'demo', label: locale.value.modelProviderDemo },
+      { value: 'deepseek', label: locale.value.modelProviderDeepSeek },
+      { value: 'openai', label: locale.value.modelProviderOpenAI },
+      { value: 'custom', label: locale.value.modelProviderCustom },
+    ]);
 
     function errorMessage(error: unknown): string {
       if (error instanceof PlaygroundModelConfigError) {
@@ -52,13 +78,27 @@ export const PlaygroundModelSettings = defineComponent({
           case 'invalid_base_url':
             return locale.value.modelInvalidUrl;
           case 'storage_failed':
-            // applyPlaygroundModelConfig throws before mutating active config.
             return locale.value.modelSaveFailed;
           default:
             return error.message;
         }
       }
       return error instanceof Error ? error.message : String(error);
+    }
+
+    function onProviderChange(next: PlaygroundModelProviderId) {
+      draftProviderId.value = next;
+      if (next === 'custom') {
+        return;
+      }
+      draft.value = applyPlaygroundModelProviderPreset(next, draft.value);
+    }
+
+    function onDraftFieldChange(patch: Partial<PlaygroundModelConfig>) {
+      draft.value = { ...draft.value, ...patch };
+      if (draftProviderId.value !== 'custom') {
+        draftProviderId.value = resolvePlaygroundModelProviderId(draft.value);
+      }
     }
 
     function onSave() {
@@ -79,6 +119,7 @@ export const PlaygroundModelSettings = defineComponent({
       try {
         const result = resetPlaygroundModelConfig();
         draft.value = { ...result.config };
+        draftProviderId.value = 'demo';
         open.value = false;
         if (result.persisted) {
           message.success(locale.value.modelResetDone);
@@ -91,26 +132,23 @@ export const PlaygroundModelSettings = defineComponent({
     }
 
     return () => (
-      <Popover
-        trigger="click"
-        placement="topLeft"
-        open={open.value}
-        onOpenChange={(next: boolean) => {
-          open.value = next;
-        }}
-        overlayClassName="ax-playground-model-settings"
-        content={
-          <div class="ax-playground-model-settings-body">
-            <style>
-              {`.ax-playground-model-settings .ant-popover-inner {
-  width: 260px !important;
-  max-width: 260px !important;
-  padding: 10px !important;
+      <>
+        <style>
+          {`.ax-playground-model-settings .ant-popover-inner {
+  width: 280px !important;
+  max-width: 280px !important;
+  padding: 12px !important;
   box-sizing: border-box;
 }
 .ax-playground-model-settings-body {
   width: 100%;
-  max-width: 240px;
+  max-width: 256px;
+}
+.ax-playground-model-settings-body .ax-playground-model-settings-title {
+  margin: 0 0 6px !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .ax-playground-model-settings-body .ax-playground-model-settings-tip {
   margin-bottom: 8px !important;
@@ -124,85 +162,98 @@ export const PlaygroundModelSettings = defineComponent({
   margin-bottom: 8px;
 }
 .ax-playground-model-settings-body .ant-input,
-.ax-playground-model-settings-body .ant-input-affix-wrapper {
+.ax-playground-model-settings-body .ant-input-affix-wrapper,
+.ax-playground-model-settings-body .ant-select {
   max-width: 100%;
+}
+.ax-playground-model-trigger {
+  max-width: 200px;
+}
+.ax-playground-model-trigger-label {
+  display: inline-block;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }`}
-            </style>
-            <Typography.Paragraph
-              type="secondary"
-              class="ax-playground-model-settings-tip"
-            >
-              {locale.value.modelSettingsTip}
-            </Typography.Paragraph>
-            <Form layout="vertical" size="small" requiredMark={false}>
-              <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
-                <Input
-                  id={fieldIds.baseURL}
-                  value={draft.value.baseURL}
-                  onUpdate:value={(v: string) => {
-                    draft.value = { ...draft.value, baseURL: v };
-                  }}
-                  placeholder="https://api.openai.com/v1/chat/completions"
-                />
-              </Form.Item>
-              <Form.Item label={locale.value.modelName} htmlFor={fieldIds.model}>
-                <Input
-                  id={fieldIds.model}
-                  value={draft.value.model}
-                  onUpdate:value={(v: string) => {
-                    draft.value = { ...draft.value, model: v };
-                  }}
-                  placeholder="gpt-4o-mini"
-                />
-              </Form.Item>
-              <Form.Item label={locale.value.modelApiKey} htmlFor={fieldIds.apiKey}>
-                <Input.Password
-                  id={fieldIds.apiKey}
-                  value={draft.value.apiKey}
-                  onUpdate:value={(v: string) => {
-                    draft.value = { ...draft.value, apiKey: v };
-                  }}
-                  placeholder={locale.value.modelApiKeyPlaceholder}
-                  autocomplete="off"
-                />
-              </Form.Item>
-            </Form>
-            <Space size={8}>
-              <Button type="primary" size="small" onClick={onSave}>
-                {locale.value.modelSave}
-              </Button>
-              <Button size="small" onClick={onReset}>
-                {locale.value.modelReset}
-              </Button>
-            </Space>
-          </div>
-        }
-      >
-        <Button
-          type="text"
-          size={props.buttonStyle ? 'middle' : props.compact ? 'small' : 'middle'}
-          icon={<SettingOutlined />}
-          style={
-            props.buttonStyle
-              ? props.buttonStyle
-              : props.compact
-                ? { width: 32, height: 32, padding: 0 }
-                : { paddingInline: 4 }
+        </style>
+        <Popover
+          trigger="click"
+          placement="topLeft"
+          open={open.value}
+          onOpenChange={(next: boolean) => {
+            open.value = next;
+          }}
+          overlayClassName="ax-playground-model-settings"
+          content={
+            <div class="ax-playground-model-settings-body">
+              <Typography.Title level={5} class="ax-playground-model-settings-title">
+                {locale.value.modelSettings}
+              </Typography.Title>
+              <Typography.Paragraph
+                type="secondary"
+                class="ax-playground-model-settings-tip"
+              >
+                {locale.value.modelSettingsTip}
+              </Typography.Paragraph>
+              <Form layout="vertical" size="small" requiredMark={false}>
+                <Form.Item label={locale.value.modelProvider} htmlFor={fieldIds.provider}>
+                  <Select
+                    id={fieldIds.provider}
+                    value={draftProviderId.value}
+                    options={providerOptions.value}
+                    onChange={(value: PlaygroundModelProviderId) => onProviderChange(value)}
+                  />
+                </Form.Item>
+                <Form.Item label={locale.value.modelBaseURL} htmlFor={fieldIds.baseURL}>
+                  <Input
+                    id={fieldIds.baseURL}
+                    value={draft.value.baseURL}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ baseURL: v })}
+                    placeholder="https://api.openai.com/v1/chat/completions"
+                  />
+                </Form.Item>
+                <Form.Item label={locale.value.modelName} htmlFor={fieldIds.model}>
+                  <Input
+                    id={fieldIds.model}
+                    value={draft.value.model}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ model: v })}
+                    placeholder="gpt-4o-mini"
+                  />
+                </Form.Item>
+                <Form.Item label={locale.value.modelApiKey} htmlFor={fieldIds.apiKey}>
+                  <Input.Password
+                    id={fieldIds.apiKey}
+                    value={draft.value.apiKey}
+                    onUpdate:value={(v: string) => onDraftFieldChange({ apiKey: v })}
+                    placeholder={locale.value.modelApiKeyPlaceholder}
+                    autocomplete="off"
+                  />
+                </Form.Item>
+              </Form>
+              <Space size={8}>
+                <Button type="primary" size="small" onClick={onSave}>
+                  {locale.value.modelSave}
+                </Button>
+                <Button size="small" onClick={onReset}>
+                  {locale.value.modelReset}
+                </Button>
+              </Space>
+            </div>
           }
-          title={locale.value.modelSettings}
         >
-          {!props.compact ? (
-            <Tag
-              color={custom.value ? 'processing' : 'default'}
-              style={{ marginInlineStart: 4, marginInlineEnd: 0 }}
-            >
-              {custom.value
-                ? locale.value.modelUsingCustom
-                : locale.value.modelUsingDefault}
-            </Tag>
-          ) : null}
-        </Button>
-      </Popover>
+          <Button
+            class="ax-playground-model-trigger"
+            size="small"
+            title={locale.value.modelSettings}
+            aria-label={`${locale.value.modelSettings}: ${activeModelLabel.value}`}
+          >
+            <span class="ax-playground-model-trigger-label">{activeModelLabel.value}</span>
+            <DownOutlined style={{ fontSize: 10, marginInlineStart: 6 }} />
+          </Button>
+        </Popover>
+      </>
     );
   },
 });
