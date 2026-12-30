@@ -9,6 +9,13 @@
 
 [![jsDelivr][jsdelivr-src]][jsdelivr-href]
 
+<a href="https://trendshift.io/repositories/13427?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-13427" target="_blank" rel="noopener noreferrer">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/13427?theme=dark"/>
+    <img src="https://trendshift.io/api/badge/repositories/13427" alt="wzc520pyfm/ant-design-x-vue | Trendshift" width="250" height="55"/>
+  </picture>
+</a>
+
 Ant Design X For Vue. 🔥 [中文](./README.md)
 
 This is the implementation of [Ant Design X](https://github.com/ant-design/x) for Vue.
