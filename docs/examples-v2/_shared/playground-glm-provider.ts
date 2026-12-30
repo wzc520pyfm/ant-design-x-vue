@@ -49,7 +49,8 @@ export function createGlmProviderFactory(options?: {
             params: {
               stream: true,
               model: config.model,
-              ...(thinkingDisabled
+              // GLM demo only — OpenAI / DeepSeek reject unknown `thinking`.
+              ...(thinkingDisabled && config.baseURL === PLAYGROUND_GLM_URL
                 ? { thinking: { type: 'disabled' as const } }
                 : {}),
             },
